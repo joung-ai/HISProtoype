@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Google Services (e.g. APIs or Firebase)
+google-services.json
+
+# Heap dumps
+*.hprof
+*.hprof.*

@@ -1,0 +1,321 @@
+package com.neurohis.ui.cockpit
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.neurohis.ui.cockpit.panels.AISidebarPanel
+import com.neurohis.ui.cockpit.panels.ContextPanel
+import com.neurohis.ui.cockpit.panels.InfiniteCanvasPanel
+import com.neurohis.ui.theme.*
+import androidx.hilt.navigation.compose.hiltViewModel
+
+/**
+ * Clinician Cockpit - Three Panel Layout
+ * 
+ * Enhanced with:
+ * - Animated panel transitions
+ * - Glass borders and subtle glows
+ * - Refined spacing and visual hierarchy
+ */
+@Composable
+fun CockpitScreen(
+    module: String,
+    modifier: Modifier = Modifier,
+    viewModel: CockpitViewModel = hiltViewModel()
+) {
+    // Panel visibility states
+    var isAISidebarExpanded by remember { mutableStateOf(true) }
+    val revenueAlerts by viewModel.revenueAlerts.collectAsState()
+
+    
+    // Mock patient data - will be replaced with ViewModel
+    val currentPatient = remember {
+        MockPatientContext(
+            name = "John Doe",
+            mrn = "MRN-2026-001234",
+            age = 45,
+            gender = "Male",
+            chiefComplaint = "Chest pain radiating to left arm",
+            vitals = listOf(
+                Vital("HR", "88", "bpm", VitalStatus.Normal),
+                Vital("BP", "142/88", "mmHg", VitalStatus.Elevated),
+                Vital("Temp", "37.2", "°C", VitalStatus.Normal),
+                Vital("SpO2", "98", "%", VitalStatus.Normal),
+                Vital("RR", "18", "/min", VitalStatus.Normal)
+            ),
+            allergies = listOf("Penicillin", "Sulfa drugs"),
+            activeMedications = listOf(
+                "Aspirin 81mg daily",
+                "Lisinopril 10mg daily",
+                "Metformin 500mg BID"
+            )
+        )
+    }
+    
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(12.dp)
+    ) {
+        // Determine orientation
+        val isLandscape = maxWidth > maxHeight
+        
+        if (isLandscape) {
+            // ===== LANDSCAPE LAYOUT =====
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Panel 1: Context (Fixed width)
+                CockpitPanel(
+                    modifier = Modifier
+                        .width(320.dp)
+                        .fillMaxHeight(),
+                    title = "Patient Context"
+                ) {
+                    ContextPanel(
+                        patient = currentPatient, 
+                        module = module,
+                        onSignNote = { viewModel.finalizeNote(patientName = currentPatient.name) }
+                    )
+                }
+
+                // Panel 2: Canvas (Flexible)
+                CockpitPanel(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    title = "Clinical Canvas",
+                    isMain = true
+                ) {
+                    InfiniteCanvasPanel(
+                        patientName = currentPatient.name,
+                        chiefComplaint = currentPatient.chiefComplaint,
+                        module = module
+                    )
+                }
+
+                // Panel 3: AI Sidebar (Collapsible)
+                AnimatedVisibility(
+                    visible = isAISidebarExpanded,
+                    enter = slideInHorizontally { it } + expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+                    exit = slideOutHorizontally { it } + shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut()
+                ) {
+                    CockpitPanel(
+                        modifier = Modifier
+                            .width(300.dp)
+                            .fillMaxHeight(),
+                        title = "NeuroHIS AI",
+                        isAi = true
+                    ) {
+                        AISidebarPanel(
+                            onCollapse = { isAISidebarExpanded = false },
+                            module = module,
+                            revenueAlerts = revenueAlerts
+                        )
+                    }
+                }
+            }
+            
+            // FAB to open AI when collapsed
+            AnimatedVisibility(
+                visible = !isAISidebarExpanded,
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            ) {
+                FloatingActionButton(
+                    onClick = { isAISidebarExpanded = true },
+                    containerColor = Tertiary,
+                    contentColor = Color.White,
+                    elevation = FloatingActionButtonDefaults.elevation(8.dp)
+                ) {
+                    Icon(Icons.Default.Psychology, "AI Assistant")
+                }
+            }
+            
+        } else {
+            // ===== PORTRAIT LAYOUT =====
+            // Simplified for brevity in this replacement, keeping core structure
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Top: Canvas
+                    CockpitPanel(
+                        modifier = Modifier
+                            .weight(0.75f)
+                            .fillMaxWidth(),
+                        title = "Clinical Canvas",
+                        isMain = true
+                    ) {
+                        InfiniteCanvasPanel(
+                            patientName = currentPatient.name,
+                            chiefComplaint = currentPatient.chiefComplaint,
+                            module = module
+                        )
+                    }
+                    
+                    // Bottom: Context
+                    CockpitPanel(
+                        modifier = Modifier
+                            .weight(0.25f)
+                            .fillMaxWidth(),
+                        title = "Patient Context"
+                    ) {
+                        ContextPanel(
+                            patient = currentPatient, 
+                            module = module,
+                            onSignNote = { viewModel.finalizeNote(patientName = currentPatient.name) }
+                        )
+                    }
+                }
+                
+                // AI Sidebar (Overlay or split)
+                if (isAISidebarExpanded) {
+                    CockpitPanel(
+                        modifier = Modifier
+                            .width(300.dp)
+                            .fillMaxHeight(),
+                        title = "NeuroHIS AI",
+                        isAi = true
+                    ) {
+                        AISidebarPanel(
+                            onCollapse = { isAISidebarExpanded = false },
+                            module = module,
+                            revenueAlerts = revenueAlerts
+                        )
+                    }
+                }
+            }
+             // FAB to open AI when collapsed
+            if (!isAISidebarExpanded) {
+                 FloatingActionButton(
+                    onClick = { isAISidebarExpanded = true },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    containerColor = Tertiary,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.Default.Psychology, "AI Assistant")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CockpitPanel(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    isMain: Boolean = false,
+    isAi: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .shadow(
+                elevation = if (isMain) 4.dp else 2.dp,
+                shape = RoundedCornerShape(16.dp),
+                spotColor = if (isAi) Tertiary.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.2f)
+            ),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = if (isAi) androidx.compose.foundation.BorderStroke(1.dp, Tertiary.copy(alpha = 0.3f)) 
+                 else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (title != null) {
+                // Panel Header
+                Surface(
+                    color = if (isAi) Tertiary.copy(alpha = 0.05f) 
+                           else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isAi) {
+                           Icon(
+                               Icons.Default.Psychology, 
+                               null, 
+                               tint = Tertiary, 
+                               modifier = Modifier.size(16.dp)
+                           ) 
+                           Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        
+                        Text(
+                            text = title.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAi) Tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                }
+                Divider(
+                    color = if (isAi) Tertiary.copy(alpha = 0.1f) 
+                            else MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+            
+            // Content
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+// Mock data classes - will be replaced with FHIR models
+data class MockPatientContext(
+    val name: String,
+    val mrn: String,
+    val age: Int,
+    val gender: String,
+    val chiefComplaint: String,
+    val vitals: List<Vital>,
+    val allergies: List<String>,
+    val activeMedications: List<String>
+)
+
+data class Vital(
+    val name: String,
+    val value: String,
+    val unit: String,
+    val status: VitalStatus
+)
+
+enum class VitalStatus {
+    Normal, Elevated, Low, Critical
+}
