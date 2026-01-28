@@ -4,6 +4,7 @@ import android.content.Context
 import com.neurohis.data.local.NeuroHISDatabase
 import com.neurohis.data.local.dao.*
 import com.neurohis.philhealth.cf4.PendingClaimDao
+import com.neurohis.philhealth.ref.Icd10Dao
 import com.neurohis.philhealth.pndf.PNDFDrugDao
 import com.neurohis.philhealth.konsulta.FPERecordDao
 import com.neurohis.security.KeyStoreManager
@@ -80,5 +81,10 @@ object DatabaseModule {
     @Provides
     fun provideFPERecordDao(database: NeuroHISDatabase): FPERecordDao {
         return database.fpeRecordDao()
+    }
+
+    @Provides
+    fun provideIcd10Dao(database: NeuroHISDatabase): com.neurohis.philhealth.ref.Icd10Dao {
+        return database.icd10Dao()
     }
 }

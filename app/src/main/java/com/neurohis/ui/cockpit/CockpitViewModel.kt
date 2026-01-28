@@ -5,11 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.neurohis.philhealth.cf4.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
+import com.neurohis.ai.AISuggestionService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 @HiltViewModel
 class CockpitViewModel @Inject constructor(
@@ -19,7 +24,8 @@ class CockpitViewModel @Inject constructor(
     private val claimMapper: com.neurohis.philhealth.cf4.ClaimMapper,
     private val fpeDao: com.neurohis.philhealth.konsulta.FPERecordDao,
     private val biometricAuthenticator: com.neurohis.security.BiometricAuthenticator,
-    private val auditLogDao: com.neurohis.data.local.dao.AuditLogDao
+    private val auditLogDao: com.neurohis.data.local.dao.AuditLogDao,
+    private val aiSuggestionService: AISuggestionService
 ) : ViewModel() {
 
     // ... existing state ...
@@ -84,7 +90,28 @@ class CockpitViewModel @Inject constructor(
         }
     }
 
+    // ... existing properties ...
+    private val _aiSuggestions = MutableStateFlow<List<com.neurohis.philhealth.ref.Icd10Code>>(emptyList())
+    val aiSuggestions: StateFlow<List<com.neurohis.philhealth.ref.Icd10Code>> = _aiSuggestions.asStateFlow()
+    
+    // AI Analysis Job to handle debouncing
+    private var analysisJob: Job? = null
+    
+    /**
+     * Called when the clinical note text changes.
+     * Triggers AI analysis with debouncing.
+     */
+    fun analyzeNoteWithAi(content: String) {
+        analysisJob?.cancel()
+        analysisJob = viewModelScope.launch(Dispatchers.Default) {
+            delay(500) // Debounce 500ms
+            val suggestions = aiSuggestionService.analyzeText(content)
+            _aiSuggestions.value = suggestions
+        }
+    }
+
     fun finalizeNote(encounterId: String) {
+        // ... existing implementation ...
         viewModelScope.launch {
             _uiState.value = CockpitUiState(isLoading = true)
             try {

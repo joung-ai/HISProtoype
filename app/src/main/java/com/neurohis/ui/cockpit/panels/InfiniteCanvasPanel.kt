@@ -41,7 +41,8 @@ fun InfiniteCanvasPanel(
     chiefComplaint: String,
     module: String,
     viewModel: com.neurohis.ui.canvas.CanvasViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onContentChange: (String) -> Unit = {}
 ) {
     // Single ink color - Black only (sterile clinical aesthetic)
     val inkColor = InkColors.Black
@@ -70,6 +71,7 @@ fun InfiniteCanvasPanel(
     
     // Analyze text whenever it changes
     LaunchedEffect(recognizedText) {
+        onContentChange(recognizedText)
         if (recognizedText.length > 5) {
             // In a real app, run this on a background thread
             structureTags = TextAnalyzer.analyze(recognizedText)

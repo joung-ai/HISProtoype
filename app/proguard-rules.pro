@@ -19,3 +19,8 @@
 # SQLCipher
 -keep class net.sqlcipher.** { *; }
 -keep class net.sqlcipher.database.** { *; }
+
+# Application Specific
+-keep class com.neurohis.philhealth.** { *; }
+-keep class com.neurohis.ai.** { *; }
+-keep class com.neurohis.ui.cockpit.panels.** { *; }

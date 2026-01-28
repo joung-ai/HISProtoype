@@ -51,7 +51,9 @@ fun AISidebarPanel(
     onCollapse: () -> Unit,
     module: String,
     modifier: Modifier = Modifier,
-    revenueAlerts: List<RevenueAlert> = emptyList()
+    revenueAlerts: List<RevenueAlert> = emptyList(),
+    icd10Suggestions: List<com.neurohis.philhealth.ref.Icd10Code> = emptyList(),
+    onAddDiagnosis: (com.neurohis.philhealth.ref.Icd10Code) -> Unit = {}
 ) {
     // AI Silence/Quiet Mode State
     var aiMode by remember { mutableStateOf(AiMode.FULL_ASSISTANCE) }
@@ -109,12 +111,10 @@ fun AISidebarPanel(
         }
     }
     
-    val codeSuggestions = remember {
-        listOf(
-            CodeSuggestion("I20.0", "Unstable angina", RelevanceCue.HIGH_RELEVANCE),
-            CodeSuggestion("I21.9", "Acute MI, unspecified", RelevanceCue.COMMON_NEXT_STEP),
-            CodeSuggestion("R07.9", "Chest pain, unspecified", RelevanceCue.BILLING_RELEVANT)
-        )
+    val codeSuggestions = remember(icd10Suggestions) {
+        icd10Suggestions.map { 
+             CodeSuggestion(it.code, it.description, RelevanceCue.HIGH_RELEVANCE) 
+        }
     }
     
     var acceptedSuggestions by remember { mutableStateOf(setOf<String>()) }
@@ -290,7 +290,9 @@ fun AISidebarPanel(
                             codeSuggestions = if (aiMode == AiMode.SAFETY_ONLY) listOf() else codeSuggestions,
                             acceptedSuggestions = acceptedSuggestions,
                             onAccept = { id -> acceptedSuggestions = acceptedSuggestions + id },
-                            onDismiss = { suggestion -> suggestions.remove(suggestion) }
+                            onDismiss = { suggestion -> suggestions.remove(suggestion) },
+                            icd10Suggestions = icd10Suggestions,
+                            onAddDiagnosis = onAddDiagnosis
                         )
                     }
                 }
@@ -319,7 +321,9 @@ private fun InsightsView(
     codeSuggestions: List<CodeSuggestion>,
     acceptedSuggestions: Set<String>,
     onAccept: (String) -> Unit,
-    onDismiss: (AISuggestion) -> Unit
+    onDismiss: (AISuggestion) -> Unit,
+    icd10Suggestions: List<com.neurohis.philhealth.ref.Icd10Code>,
+    onAddDiagnosis: (com.neurohis.philhealth.ref.Icd10Code) -> Unit
 ) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -400,7 +404,12 @@ private fun InsightsView(
                 )
             }
             items(codeSuggestions) { code ->
-                CodeSuggestionCard(code = code)
+                CodeSuggestionCard(
+                    code = code,
+                    onClick = { 
+                        icd10Suggestions.find { it.code == code.code }?.let { onAddDiagnosis(it) }
+                    }
+                )
             }
         }
     }
@@ -908,11 +917,14 @@ private fun SuggestionCard(
 }
 
 @Composable
-private fun CodeSuggestionCard(code: CodeSuggestion) {
+private fun CodeSuggestionCard(
+    code: CodeSuggestion,
+    onClick: () -> Unit = {}
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { /* Select code */ },
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp

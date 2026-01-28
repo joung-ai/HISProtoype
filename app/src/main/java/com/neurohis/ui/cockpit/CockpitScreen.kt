@@ -42,6 +42,7 @@ fun CockpitScreen(
     val revenueAlerts by viewModel.revenueAlerts.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val showFpeWizard by viewModel.showFpeWizard.collectAsState()
+    val aiSuggestions by viewModel.aiSuggestions.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Trigger Patient Load (Mock)
@@ -193,7 +194,8 @@ fun CockpitScreen(
                     InfiniteCanvasPanel(
                         patientName = currentPatient.name,
                         chiefComplaint = currentPatient.chiefComplaint,
-                        module = module
+                        module = module,
+                        onContentChange = { viewModel.analyzeNoteWithAi(it) }
                     )
                 }
 
@@ -213,7 +215,11 @@ fun CockpitScreen(
                         AISidebarPanel(
                             onCollapse = { isAISidebarExpanded = false },
                             module = module,
-                            revenueAlerts = revenueAlerts
+                            revenueAlerts = revenueAlerts,
+                            icd10Suggestions = aiSuggestions,
+                            onAddDiagnosis = { code -> 
+                                android.widget.Toast.makeText(context, "Added Diagnosis: ${code.code} - ${code.description}", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         )
                     }
                 }
@@ -262,7 +268,8 @@ fun CockpitScreen(
                         InfiniteCanvasPanel(
                             patientName = currentPatient.name,
                             chiefComplaint = currentPatient.chiefComplaint,
-                            module = module
+                            module = module,
+                            onContentChange = { viewModel.analyzeNoteWithAi(it) }
                         )
                     }
                     
@@ -293,7 +300,11 @@ fun CockpitScreen(
                         AISidebarPanel(
                             onCollapse = { isAISidebarExpanded = false },
                             module = module,
-                            revenueAlerts = revenueAlerts
+                            revenueAlerts = revenueAlerts,
+                            icd10Suggestions = aiSuggestions,
+                            onAddDiagnosis = { code -> 
+                                android.widget.Toast.makeText(context, "Added Diagnosis: ${code.code}", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         )
                     }
                 }
