@@ -120,7 +120,7 @@ class CF4ClaimService @Inject constructor(
 
     private fun enqueueSyncWorker() {
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(NetworkType.UNMETERED)
             .build()
 
         val syncRequest = OneTimeWorkRequest.Builder(PhilHealthSyncWorker::class.java)

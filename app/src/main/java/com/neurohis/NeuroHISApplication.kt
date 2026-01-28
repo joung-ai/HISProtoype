@@ -31,7 +31,7 @@ class NeuroHISApplication : Application(), Configuration.Provider {
     
     private fun scheduleSync() {
         val constraints = androidx.work.Constraints.Builder()
-            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+            .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)
             .build()
             
         val syncRequest = androidx.work.PeriodicWorkRequestBuilder<com.neurohis.philhealth.sync.PhilHealthSyncWorker>(

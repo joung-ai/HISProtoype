@@ -100,7 +100,7 @@ abstract class NeuroHISDatabase : RoomDatabase() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
                         // Pre-seed data on first creation
-                        db.execSQL("INSERT INTO icd10_codes (code, description, keywords) VALUES ('I10', 'Essential (primary) hypertension', 'hypertension high blood pressure'), ('J00', 'Acute nasopharyngitis [common cold]', 'cold colds'), ('E11', 'Type 2 diabetes mellitus', 'diabetes type 2 dm');")
+                        db.execSQL("INSERT INTO icd10_codes (code, description) VALUES ('I10', 'Essential (primary) hypertension'), ('J00', 'Acute nasopharyngitis [common cold]'), ('E11', 'Type 2 diabetes mellitus');")
                         
                         // Seed PNDF Drugs (Top 5 common)
                         db.execSQL("INSERT INTO pndf_drugs (pndfCode, genericName, brandName, strength, form, unitPrice, isEssentialDrug, lastUpdated) VALUES " +

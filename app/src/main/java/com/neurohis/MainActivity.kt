@@ -11,6 +11,8 @@ import com.neurohis.ui.NeuroHISApp
 import com.neurohis.ui.theme.NeuroHISTheme
 import dagger.hilt.android.AndroidEntryPoint
 
+import androidx.fragment.app.FragmentActivity
+
 /**
  * Main Activity - Single Activity Architecture
  * 
@@ -18,7 +20,7 @@ import dagger.hilt.android.AndroidEntryPoint
  * Optimized for tablet landscape mode with edge-to-edge display.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

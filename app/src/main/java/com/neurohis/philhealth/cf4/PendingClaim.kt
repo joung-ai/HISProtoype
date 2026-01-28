@@ -8,7 +8,10 @@ import java.time.LocalDateTime
  * PendingClaim: Room entity for offline claim queue.
  * Stores generated XML until synced with PhilHealth eClaims.
  */
-@Entity(tableName = "pending_claims")
+@Entity(
+    tableName = "pending_claims",
+    indices = [androidx.room.Index(value = ["status"])]
+)
 data class PendingClaim(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

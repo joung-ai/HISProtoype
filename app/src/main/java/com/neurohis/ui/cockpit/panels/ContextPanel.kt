@@ -98,15 +98,15 @@ fun ContextPanel(
             )
         }
         
-        // EXPLICIT Sign Note Button
+        // Actions Section
         item {
-            Spacer(modifier = Modifier.height(16.dp))
+            SectionHeader(icon = Icons.Default.TaskAlt, title = "Actions")
+            Spacer(modifier = Modifier.height(8.dp))
+            
             Button(
-                onClick = { 
-                    android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in ContextPanel")
-                    onSignNote() 
-                },
-                modifier = Modifier.fillMaxWidth(),
+                onClick = onSignNote,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )

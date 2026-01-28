@@ -21,6 +21,7 @@ import com.neurohis.ui.cockpit.panels.ContextPanel
 import com.neurohis.ui.cockpit.panels.InfiniteCanvasPanel
 import com.neurohis.ui.theme.*
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Clinician Cockpit - Three Panel Layout
@@ -121,6 +122,37 @@ fun CockpitScreen(
         )
     }
     
+    // Secure Sign Note Handler
+    val scope = rememberCoroutineScope()
+    val handleSignNote: () -> Unit = {
+        val activity = context as? androidx.fragment.app.FragmentActivity
+        if (activity != null) {
+            scope.launch {
+                val authenticated = viewModel.authenticateUser(activity)
+                if (authenticated) {
+                    viewModel.finalizeNote("ENC-001")
+                }
+            }
+        } else {
+            // Fallback (e.g., inside wrapper) - Try to find activity
+            var ctx = context
+            while (ctx is android.content.ContextWrapper) {
+                if (ctx is androidx.fragment.app.FragmentActivity) break
+                ctx = ctx.baseContext
+            }
+            
+            if (ctx is androidx.fragment.app.FragmentActivity) {
+                scope.launch {
+                    if (viewModel.authenticateUser(ctx)) {
+                        viewModel.finalizeNote("ENC-001")
+                    }
+                }
+            } else {
+                android.widget.Toast.makeText(context, "Cannot access security context", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -146,10 +178,7 @@ fun CockpitScreen(
                     ContextPanel(
                         patient = currentPatient, 
                         module = module,
-                        onSignNote = { 
-                            android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in CockpitScreen")
-                            viewModel.finalizeNote(encounterId = "ENC-001") 
-                        }
+                        onSignNote = handleSignNote
                     )
                 }
 
@@ -247,7 +276,7 @@ fun CockpitScreen(
                         ContextPanel(
                             patient = currentPatient, 
                             module = module,
-                            onSignNote = { viewModel.finalizeNote(encounterId = "ENC-001") }
+                            onSignNote = handleSignNote
                         )
                     }
                 }
