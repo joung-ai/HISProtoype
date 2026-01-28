@@ -17,6 +17,7 @@ import com.neurohis.philhealth.konsulta.FPERecord
 import com.neurohis.philhealth.konsulta.FPERecordDao
 import net.sqlcipher.database.SQLiteDatabase
 import net.sqlcipher.database.SupportFactory
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * NeuroHIS Room Database
@@ -37,9 +38,11 @@ import net.sqlcipher.database.SupportFactory
         // PhilHealth entities
         PendingClaim::class,
         PNDFDrug::class,
-        FPERecord::class
+        FPERecord::class,
+        com.neurohis.philhealth.ref.Icd10Code::class,
+        com.neurohis.philhealth.ref.RvsCode::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class, StringListConverter::class)
@@ -58,6 +61,8 @@ abstract class NeuroHISDatabase : RoomDatabase() {
     abstract fun pendingClaimDao(): PendingClaimDao
     abstract fun pndfDrugDao(): PNDFDrugDao
     abstract fun fpeRecordDao(): FPERecordDao
+    abstract fun icd10Dao(): com.neurohis.philhealth.ref.Icd10Dao
+    abstract fun rvsDao(): com.neurohis.philhealth.ref.RvsDao
     
     companion object {
         private const val DATABASE_NAME = "neurohis_database"
@@ -91,6 +96,29 @@ abstract class NeuroHISDatabase : RoomDatabase() {
             )
                 .openHelperFactory(factory)
                 .fallbackToDestructiveMigration() // TODO: Proper migrations in production
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        // Pre-seed data on first creation
+                        db.execSQL("INSERT INTO icd10_codes (code, description, keywords) VALUES ('I10', 'Essential (primary) hypertension', 'hypertension high blood pressure'), ('J00', 'Acute nasopharyngitis [common cold]', 'cold colds'), ('E11', 'Type 2 diabetes mellitus', 'diabetes type 2 dm');")
+                        
+                        // Seed PNDF Drugs (Top 5 common)
+                        db.execSQL("INSERT INTO pndf_drugs (pndfCode, genericName, brandName, strength, form, unitPrice, isEssentialDrug, lastUpdated) VALUES " +
+                                "('PNDF-PAR-500', 'Paracetamol', 'Biogesic', '500mg', 'Tablet', 5.00, 1, '2026-01-01')," +
+                                "('PNDF-AMX-500', 'Amoxicillin', 'Amoxil', '500mg', 'Capsule', 15.00, 1, '2026-01-01')," +
+                                "('PNDF-MET-500', 'Metformin', 'Glucophage', '500mg', 'Tablet', 10.00, 1, '2026-01-01')," +
+                                "('PNDF-LOS-50', 'Losartan', 'Cozaar', '50mg', 'Tablet', 12.00, 1, '2026-01-01')," +
+                                "('PNDF-SAL-2', 'Salbutamol', 'Ventolin', '2mg/ml', 'Nebule', 25.00, 1, '2026-01-01');")
+                                
+                        // Seed Demo Patient
+                        db.execSQL("INSERT INTO patients (id, mrn, givenName, familyName, gender, birthDate, isActive, syncStatus, lastModified) VALUES " +
+                                "('PAT-001', 'MRN-2026-001', 'John', 'Doe', 'Male', '1980-01-01', 1, 'PENDING', '2026-01-27T00:00:00');")
+                                
+                        // Seed Demo Encounter
+                        db.execSQL("INSERT INTO encounters (id, patientId, encounterType, startDateTime, status, syncStatus, lastModified, localVersion, serverVersion) VALUES " +
+                                "('ENC-001', 'PAT-001', 'Inpatient', '2026-01-26T09:00:00', 'IN_PROGRESS', 'PENDING', '2026-01-27T00:00:00', 1, 0);")
+                    }
+                })
                 .build()
         }
         

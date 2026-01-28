@@ -35,6 +35,9 @@ interface PendingClaimDao {
     
     @Query("SELECT COUNT(*) FROM pending_claims WHERE status = 'PENDING_SYNC'")
     fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT * FROM pending_claims ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getLastInserted(): PendingClaim?
     
     @Query("""
         UPDATE pending_claims 

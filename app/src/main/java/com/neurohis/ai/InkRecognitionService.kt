@@ -36,9 +36,11 @@ class InkRecognitionService @Inject constructor(
      */
     suspend fun initialize(languageTag: String = DEFAULT_LANGUAGE): Boolean = withContext(Dispatchers.IO) {
         try {
+            android.util.Log.d("InkRecognition", "Initializing model for language: $languageTag")
             val modelIdentifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(languageTag)
             
             if (modelIdentifier == null) {
+                android.util.Log.e("InkRecognition", "Model identifier not found for tag: $languageTag")
                 return@withContext false
             }
             
@@ -46,9 +48,12 @@ class InkRecognitionService @Inject constructor(
             
             // Check if model is downloaded
             val isDownloaded = checkModelDownloaded(model)
+            android.util.Log.d("InkRecognition", "Model downloaded status: $isDownloaded")
             
             if (!isDownloaded) {
+                android.util.Log.d("InkRecognition", "Downloading model...")
                 downloadModel(model)
+                android.util.Log.d("InkRecognition", "Model download completed")
             }
             
             // Create recognizer
@@ -57,8 +62,10 @@ class InkRecognitionService @Inject constructor(
             )
             
             currentModel = model
+            android.util.Log.d("InkRecognition", "Recognizer initialized successfully")
             true
         } catch (e: Exception) {
+            android.util.Log.e("InkRecognition", "Initialization failed", e)
             false
         }
     }
@@ -103,13 +110,16 @@ class InkRecognitionService @Inject constructor(
      */
     suspend fun recognize(strokes: List<InkStrokeData>): RecognitionResponse = withContext(Dispatchers.IO) {
         val recognizerInstance = recognizer 
-            ?: return@withContext RecognitionResponse.Error("Recognizer not initialized")
+            ?: return@withContext RecognitionResponse.Error("Recognizer not initialized").also {
+                 android.util.Log.e("InkRecognition", "Recognizer not initialized during recognize call")
+            }
         
         if (strokes.isEmpty()) {
             return@withContext RecognitionResponse.Empty
         }
         
         try {
+            android.util.Log.d("InkRecognition", "Starting recognition for ${strokes.size} strokes")
             // Build ML Kit Ink object
             val inkBuilder = Ink.builder()
             
@@ -131,14 +141,17 @@ class InkRecognitionService @Inject constructor(
             val result = recognizeInk(recognizerInstance, ink)
             
             if (result.candidates.isEmpty()) {
+                android.util.Log.d("InkRecognition", "No candidates found")
                 RecognitionResponse.Empty
             } else {
+                android.util.Log.d("InkRecognition", "Recognition successful: ${result.candidates.first().text}")
                 RecognitionResponse.Success(
                     candidates = result.candidates.map { it.text },
                     bestCandidate = result.candidates.first().text
                 )
             }
         } catch (e: Exception) {
+            android.util.Log.e("InkRecognition", "Recognition failed", e)
             RecognitionResponse.Error(e.message ?: "Recognition failed")
         }
     }

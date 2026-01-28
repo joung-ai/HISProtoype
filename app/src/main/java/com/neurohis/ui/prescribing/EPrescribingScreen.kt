@@ -32,65 +32,29 @@ import com.neurohis.philhealth.pndf.*
 @Composable
 fun EPrescribingScreen(
     patientId: String = "demo",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: PrescribingViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedMedication by remember { mutableStateOf<Medication?>(null) }
-    var showDrugInteractionAlert by remember { mutableStateOf(false) }
-    var prescriptionList by remember { mutableStateOf(listOf<Prescription>()) }
+    val uiState by viewModel.uiState.collectAsState()
     
-    // PNDF State
-    var selectedPNDFDrug by remember { mutableStateOf<PNDFDrug?>(null) }
-    var showNonPNDFWarning by remember { mutableStateOf(false) }
-    var nonPNDFDrugName by remember { mutableStateOf("") }
-    var pndfAlternative by remember { mutableStateOf<PNDFDrug?>(null) }
-    var isPNDFSearching by remember { mutableStateOf(false) }
+    // Derived state for UI compatibility
+    val searchQuery = uiState.searchQuery
+    val selectedMedication = uiState.selectedMedication
+    val prescriptionList = uiState.prescriptionList
+    val isPNDFSearching = uiState.isSearching
+    val pndfSearchResults = uiState.searchResults
+    
+    // Interaction Alert State (Local)
+    var showDrugInteractionAlert by remember { mutableStateOf(false) }
     
     // Mock current medications for interaction checking
     val currentMedications = remember {
         listOf("Aspirin 325mg", "Lisinopril 10mg", "Metformin 500mg")
     }
-    
-    // PNDF mock search results
-    val pndfSearchResults = remember(searchQuery) {
-        if (searchQuery.length >= 2) {
-            PNDFSampleData.drugs.mapNotNull { drug ->
-                val matchesBrand = drug.brandEquivalents.any { 
-                    it.contains(searchQuery, ignoreCase = true) 
-                }
-                val matchesGeneric = drug.genericName.contains(searchQuery, ignoreCase = true)
-                
-                when {
-                    matchesGeneric -> DrugSearchResult(
-                        drug = drug,
-                        matchType = MatchType.GENERIC_DIRECT,
-                        isPNDF = true,
-                        displayName = drug.genericName,
-                        subtitle = drug.strengthForms.firstOrNull()
-                    )
-                    matchesBrand -> DrugSearchResult(
-                        drug = drug,
-                        matchType = MatchType.BRAND_TO_GENERIC,
-                        isPNDF = true,
-                        displayName = drug.genericName,
-                        subtitle = "Brand: ${drug.brandEquivalents.find { it.contains(searchQuery, ignoreCase = true) }}",
-                        matchedBrand = drug.brandEquivalents.find { it.contains(searchQuery, ignoreCase = true) }
-                    )
-                    else -> null
-                }
-            }
-        } else emptyList()
-    }
-    
-    // Old search (for non-PNDF fallback)
-    val searchResults = remember(searchQuery) {
-        if (searchQuery.length >= 2) {
-            getMedicationCatalog().filter { 
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                it.genericName.contains(searchQuery, ignoreCase = true)
-            }
-        } else emptyList()
-    }
+
+    // Legacy/Local Search Results (Empty for now as we prioritize PNDF)
+    val searchResults = emptyList<Medication>()
+
     
     Scaffold(
         topBar = {
@@ -144,48 +108,13 @@ fun EPrescribingScreen(
                 // PNDF Drug Search
                 PNDFDrugSearchField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    onDrugSelected = { drug ->
-                        selectedPNDFDrug = drug
-                        if (drug != null) {
-                            // Convert PNDF drug to internal Medication format
-                            selectedMedication = Medication(
-                                id = drug.pndfCode,
-                                name = drug.genericName,
-                                genericName = drug.genericName,
-                                doseForms = drug.strengthForms.joinToString(", "),
-                                defaultDosage = drug.strengthForms.firstOrNull() ?: "",
-                                formularyStatus = FormularyStatus.PREFERRED
-                            )
-                        }
+                    onValueChange = { viewModel.onSearchQueryChange(it) },
+                    onDrugSelected = { result ->
+                        viewModel.onDrugSelected(result)
                     },
                     searchResults = pndfSearchResults,
                     isLoading = isPNDFSearching
                 )
-                
-                // Non-PNDF Warning Banner
-                if (showNonPNDFWarning) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    NonPNDFWarningBanner(
-                        drugName = nonPNDFDrugName,
-                        suggestedAlternative = pndfAlternative,
-                        onSwitchToGeneric = {
-                            pndfAlternative?.let { alt ->
-                                selectedPNDFDrug = alt
-                                selectedMedication = Medication(
-                                    id = alt.pndfCode,
-                                    name = alt.genericName,
-                                    genericName = alt.genericName,
-                                    doseForms = alt.strengthForms.joinToString(", "),
-                                    defaultDosage = alt.strengthForms.firstOrNull() ?: "",
-                                    formularyStatus = FormularyStatus.PREFERRED
-                                )
-                            }
-                            showNonPNDFWarning = false
-                        },
-                        onKeepBrand = { showNonPNDFWarning = false }
-                    )
-                }
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
@@ -222,43 +151,18 @@ fun EPrescribingScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
                 
-                // Fallback to non-PNDF search results
-                if (searchResults.isNotEmpty() && pndfSearchResults.isEmpty()) {
-                    Text(
-                        text = "Search Results (${searchResults.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(searchResults) { medication ->
-                            MedicationCard(
-                                medication = medication,
-                                isSelected = selectedMedication == medication,
-                                onClick = { 
-                                    selectedMedication = medication
-                                    // Check for interactions
-                                    if (medication.hasInteraction) {
-                                        showDrugInteractionAlert = true
-                                    }
-                                }
-                            )
-                        }
-                    }
-                } else if (searchQuery.length >= 2) {
+                // Fallback / Empty State
+                if (searchQuery.length >= 2 && pndfSearchResults.isEmpty()) {
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No medications found",
+                            text = "No PNDF medications found",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
+                } else if (pndfSearchResults.isEmpty()) {
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.Center
@@ -291,20 +195,18 @@ fun EPrescribingScreen(
             ) {
                 if (selectedMedication != null) {
                     PrescriptionBuilder(
-                        medication = selectedMedication!!,
+                        medication = selectedMedication,
                         onAddToPrescription = { prescription ->
-                            prescriptionList = prescriptionList + prescription
-                            selectedMedication = null
-                            searchQuery = ""
+                            viewModel.onAddToPrescription(prescription)
                         },
-                        onCancel = { selectedMedication = null }
+                        onCancel = { viewModel.onCancelSelection() }
                     )
                 } else {
                     // Prescription Queue
                     PrescriptionQueue(
                         prescriptions = prescriptionList,
                         onRemove = { prescription ->
-                            prescriptionList = prescriptionList.filter { it.id != prescription.id }
+                            viewModel.onRemovePrescription(prescription)
                         }
                     )
                 }

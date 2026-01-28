@@ -3,8 +3,18 @@ package com.neurohis.philhealth.cf4
 import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
-
 import com.neurohis.philhealth.NoteCompletionService
+import com.neurohis.ui.cockpit.panels.AlertSeverity
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.BackoffPolicy
+import androidx.work.WorkManager
+import androidx.work.ExistingWorkPolicy
+import java.util.concurrent.TimeUnit
+import com.neurohis.philhealth.sync.PhilHealthSyncWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 
 /**
  * CF4ClaimService: Orchestrates CF4 generation, validation, and queueing.
@@ -13,7 +23,8 @@ import com.neurohis.philhealth.NoteCompletionService
  */
 @Singleton
 class CF4ClaimService @Inject constructor(
-    private val claimDao: PendingClaimDao
+    private val claimDao: PendingClaimDao,
+    @ApplicationContext private val context: Context
 ) : NoteCompletionService {
     
     /**
@@ -67,6 +78,12 @@ class CF4ClaimService @Inject constructor(
         val xmlContent = xmlResult.getOrThrow()
         
         // 3. Save to pending queue
+        val status = if (alerts.any { it.severity == AlertSeverity.Critical }) {
+            ClaimStatus.PENDING_VALIDATION
+        } else {
+            ClaimStatus.PENDING_SYNC
+        }
+
         val pendingClaim = PendingClaim(
             patientId = claimData.patientId,
             encounterId = generateEncounterId(claimData),
@@ -78,25 +95,47 @@ class CF4ClaimService @Inject constructor(
                 PatientType.EMERGENCY -> ClaimType.EMERGENCY
             },
             totalAmount = calculateTotalAmount(claimData),
-            status = if (alerts.any { it.severity == com.neurohis.ui.cockpit.panels.AlertSeverity.Critical }) {
-                ClaimStatus.PENDING_VALIDATION
-            } else {
-                ClaimStatus.PENDING_SYNC
-            },
+            status = status,
             createdAt = LocalDateTime.now(),
             syncedAt = null,
             trackingNumber = null,
             errorMessage = null,
             revenueAlerts = alerts.size,
-            isValidated = alerts.none { it.severity == com.neurohis.ui.cockpit.panels.AlertSeverity.Critical }
+            isValidated = status == ClaimStatus.PENDING_SYNC
         )
         
         val claimId = claimDao.insert(pendingClaim)
+        
+        // 4. Trigger Sync if valid
+        if (status == ClaimStatus.PENDING_SYNC) {
+            enqueueSyncWorker()
+        }
         
         return CF4ProcessResult.Success(
             claimId = claimId,
             revenueAlerts = alerts,
             xmlPreview = xmlContent.take(500) + "..."
+        )
+    }
+
+    private fun enqueueSyncWorker() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val syncRequest = OneTimeWorkRequest.Builder(PhilHealthSyncWorker::class.java)
+            .setConstraints(constraints)
+            .setBackoffCriteria(
+                BackoffPolicy.LINEAR,
+                androidx.work.WorkRequest.MIN_BACKOFF_MILLIS,
+                TimeUnit.MILLISECONDS
+            )
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "PhilHealth_Sync_Immediate",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            syncRequest
         )
     }
     
@@ -109,6 +148,7 @@ class CF4ClaimService @Inject constructor(
             status = ClaimStatus.PENDING_SYNC,
             isValidated = true
         ))
+        enqueueSyncWorker()
     }
     
     /**
@@ -116,6 +156,13 @@ class CF4ClaimService @Inject constructor(
      */
     suspend fun getPendingReview(): List<PendingClaim> {
         return claimDao.getByStatus(ClaimStatus.PENDING_VALIDATION)
+    }
+
+    /**
+     * Verification only
+     */
+    suspend fun getLastClaimGenerated(): PendingClaim? {
+        return claimDao.getLastInserted()
     }
     
     private fun generateEncounterId(claim: ClaimData): String {

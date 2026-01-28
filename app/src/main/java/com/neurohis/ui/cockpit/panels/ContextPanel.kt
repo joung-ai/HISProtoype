@@ -37,14 +37,15 @@ fun ContextPanel(
     patient: MockPatientContext,
     module: String,
     modifier: Modifier = Modifier,
-    onSignNote: () -> Unit = {}
+    onSignNote: () -> Unit = {},
+    onOpenKonsulta: () -> Unit = {}
 ) {
     // Customize content based on module
     val formFields = when(module) {
         "Inpatient" -> listOf("Daily Progress Note", "Vitals Flowsheet", "I/O Record", "Discharge Planning")
         "Outpatient" -> listOf("Reason for Visit", "Medication Reconciliation", "Preventive Care", "Follow-up Plan")
         "Laboratory" -> listOf("Test Requisition", "Specimen Details", "Clinical History", "Critical Value Report")
-        else -> listOf("History of Present Illness", "Review of Systems", "Physical Exam", "Assessment & Plan")
+        else -> listOf("History of Present Illness", "Review of Systems", "Physical Exam", "Assessment & Plan", "Konsulta Profiling")
     }
 
     LazyColumn(
@@ -89,11 +90,31 @@ fun ContextPanel(
             FormFieldsSection(
                 formFields = formFields,
                 onFieldClick = { field ->
-                    if (field.contains("Note") || field.contains("Plan")) {
-                        onSignNote()
+                    when {
+                        field == "Konsulta Profiling" -> onOpenKonsulta()
+                        field.contains("Note") || field.contains("Plan") -> onSignNote()
                     }
                 }
             )
+        }
+        
+        // EXPLICIT Sign Note Button
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = { 
+                    android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in ContextPanel")
+                    onSignNote() 
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("SIGN & FINALIZE NOTE", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

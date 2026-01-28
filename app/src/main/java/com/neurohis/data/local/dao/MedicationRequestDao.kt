@@ -18,6 +18,9 @@ interface MedicationRequestDao {
     
     @Query("SELECT * FROM medication_requests WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY authoredOn DESC")
     fun getMedicationsByEncounter(encounterId: String): Flow<List<MedicationRequestEntity>>
+
+    @Query("SELECT * FROM medication_requests WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY authoredOn DESC")
+    suspend fun getMedicationsForEncounterList(encounterId: String): List<MedicationRequestEntity>
     
     @Query("SELECT * FROM medication_requests WHERE patientId = :patientId AND hasInteractions = 1 AND isDeleted = 0")
     fun getMedicationsWithInteractions(patientId: String): Flow<List<MedicationRequestEntity>>

@@ -15,6 +15,9 @@ interface ObservationDao {
     
     @Query("SELECT * FROM observations WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
     fun getObservationsByEncounter(encounterId: String): Flow<List<ObservationEntity>>
+
+    @Query("SELECT * FROM observations WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
+    suspend fun getObservationsForEncounterList(encounterId: String): List<ObservationEntity>
     
     @Query("SELECT * FROM observations WHERE patientId = :patientId AND category = 'VITAL_SIGNS' AND isDeleted = 0 ORDER BY effectiveDateTime DESC LIMIT :limit")
     fun getLatestVitals(patientId: String, limit: Int = 10): Flow<List<ObservationEntity>>

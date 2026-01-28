@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Psychology
@@ -42,6 +43,62 @@ fun CockpitScreen(
     // Panel visibility states
     var isAISidebarExpanded by remember { mutableStateOf(true) }
     val revenueAlerts by viewModel.revenueAlerts.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val showFpeWizard by viewModel.showFpeWizard.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Trigger Patient Load (Mock)
+    LaunchedEffect(Unit) {
+        viewModel.loadPatient("P-12345")
+    }
+    
+    // FPE Wizard Dialog (Using the Advanced Multi-Step Wizard)
+    if (showFpeWizard) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { viewModel.dismissFpeWizard() },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false) 
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.9f),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                com.neurohis.philhealth.konsulta.KonsultaFPEWizard(
+                    patientId = "P-12345", // Mock ID
+                    philHealthPin = "20-123456789-1",
+                    onComplete = { record -> viewModel.saveFpeRecord(record) },
+                    onCancel = { viewModel.dismissFpeWizard() }
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { 
+             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let {
+             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    
+    // Show success toast when revenue alerts update (proxy for success)
+    LaunchedEffect(revenueAlerts) {
+        if (revenueAlerts.isNotEmpty()) {
+             android.widget.Toast.makeText(context, "Note Signed & Validated. ${revenueAlerts.size} Alerts Found.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    if (uiState.isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Tertiary)
+        }
+    }
 
     
     // Mock patient data - will be replaced with ViewModel
@@ -74,7 +131,7 @@ fun CockpitScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(12.dp)
     ) {
-        // Determine orientation
+        // Determine orientation using constraints from this scope
         val isLandscape = maxWidth > maxHeight
         
         if (isLandscape) {
@@ -93,7 +150,10 @@ fun CockpitScreen(
                     ContextPanel(
                         patient = currentPatient, 
                         module = module,
-                        onSignNote = { viewModel.finalizeNote(patientName = currentPatient.name) }
+                        onSignNote = { 
+                            android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in CockpitScreen")
+                            viewModel.finalizeNote(encounterId = "ENC-001") 
+                        }
                     )
                 }
 
@@ -191,7 +251,7 @@ fun CockpitScreen(
                         ContextPanel(
                             patient = currentPatient, 
                             module = module,
-                            onSignNote = { viewModel.finalizeNote(patientName = currentPatient.name) }
+                            onSignNote = { viewModel.finalizeNote(encounterId = "ENC-001") }
                         )
                     }
                 }
@@ -279,7 +339,7 @@ private fun CockpitPanel(
                         )
                     }
                 }
-                Divider(
+                HorizontalDivider(
                     color = if (isAi) Tertiary.copy(alpha = 0.1f) 
                             else MaterialTheme.colorScheme.outlineVariant
                 )

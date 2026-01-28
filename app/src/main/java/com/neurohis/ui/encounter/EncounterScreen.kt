@@ -30,14 +30,30 @@ import com.neurohis.philhealth.konsulta.FPERecord
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun EncounterScreen(
-    encounterId: String = "demo",
-    modifier: Modifier = Modifier
+    encounterId: String = "ENC-001", // Match Cockpit mock
+    modifier: Modifier = Modifier,
+    viewModel: com.neurohis.ui.cockpit.CockpitViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
-    val pagerState = rememberPagerState(initialPage = 0) { 3 }  // 3 tabs now
+    val pagerState = rememberPagerState(initialPage = 0) { 3 }
     val scope = rememberCoroutineScope()
     var fpeCompleted by remember { mutableStateOf(false) }
     var completedFPERecord by remember { mutableStateOf<FPERecord?>(null) }
     
+    // Verification Toast Logic
+    val uiState by viewModel.uiState.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let {
+             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(uiState.error) {
+         uiState.error?.let {
+             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+         }
+    }
+
     // Mock encounter data
     val encounter = remember {
         MockEncounter(
@@ -81,8 +97,12 @@ fun EncounterScreen(
                     IconButton(onClick = { /* Add order */ }) {
                         Icon(Icons.Default.Assignment, "Add Order")
                     }
-                    IconButton(onClick = { /* Add note */ }) {
-                        Icon(Icons.Default.Edit, "Add Note")
+                    IconButton(onClick = { 
+                        // TRIGGER VERIFICATION
+                        android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in EncounterScreen")
+                        viewModel.finalizeNote(encounterId)
+                    }) {
+                        Icon(Icons.Default.Edit, "Sign Note") // Renamed for clarity
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

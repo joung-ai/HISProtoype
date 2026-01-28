@@ -31,4 +31,10 @@ object PhilHealthModule {
     }
     
 
+
+    @Provides
+    @Singleton
+    fun provideNoteCompletionService(impl: com.neurohis.philhealth.cf4.CF4ClaimService): com.neurohis.philhealth.NoteCompletionService {
+        return impl
+    }
 }

@@ -22,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.neurohis.ui.theme.InkColors
 import com.neurohis.ui.documentation.*
+import com.neurohis.ui.canvas.StylusCanvas
+import androidx.compose.runtime.collectAsState
+import androidx.hilt.navigation.compose.hiltViewModel
 
 /**
  * Panel 2: The Infinite Canvas
@@ -37,6 +40,7 @@ fun InfiniteCanvasPanel(
     patientName: String,
     chiefComplaint: String,
     module: String,
+    viewModel: com.neurohis.ui.canvas.CanvasViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     modifier: Modifier = Modifier
 ) {
     // Single ink color - Black only (sterile clinical aesthetic)
@@ -47,12 +51,19 @@ fun InfiniteCanvasPanel(
     // Documentation State
     var currentSection by remember { mutableStateOf(NoteSection.HPI) }
     
-    // Ink strokes storage
-    val strokes = remember { mutableStateListOf<InkStroke>() }
-    var currentPath by remember { mutableStateOf<MutableList<Offset>>(mutableListOf()) }
+    // Observe ViewModel state
+    val document by viewModel.document.collectAsState()
     
     // Recognized text (simulated - will be replaced with ML Kit)
     var recognizedText by remember { mutableStateOf("") }
+    val vmRecognizedText by viewModel.recognizedText.collectAsState()
+    
+    // Sync VM text to local text for analysis (bridge during refactor)
+    LaunchedEffect(vmRecognizedText) {
+        if (vmRecognizedText.isNotEmpty()) {
+            recognizedText = vmRecognizedText
+        }
+    }
     
     // Structure Tags (Phase 3)
     var structureTags by remember { mutableStateOf<List<StructureTag>>(emptyList()) }
@@ -85,13 +96,11 @@ fun InfiniteCanvasPanel(
             isTypingMode = isTypingMode,
             onTypingModeToggle = { isTypingMode = !isTypingMode },
             onClear = { 
-                strokes.clear()
+                viewModel.clearCanvas()
                 recognizedText = ""
             },
             onUndo = { 
-                if (strokes.isNotEmpty()) {
-                    strokes.removeAt(strokes.lastIndex)
-                }
+                viewModel.undo()
             }
         )
         
@@ -122,38 +131,24 @@ fun InfiniteCanvasPanel(
                             currentSection = currentSection
                         )
                     } else {
-                        InkCanvas(
-                            strokes = strokes,
-                            currentPath = currentPath,
-                            currentColor = inkColor,
+                        // Use StylusCanvas for real ML Kit recognition
+                        StylusCanvas(
+                            document = document,
+                            inkColor = inkColor,
                             strokeWidth = strokeWidth,
-                            onStrokeStart = { offset ->
-                                currentPath = mutableListOf(offset)
+                            palmRejectionEnabled = false, // Allow finger input for testing
+                            onStrokeCompleted = { stroke ->
+                                viewModel.onStrokeCompleted(stroke)
                             },
-                            onStrokeDrag = { offset ->
-                                currentPath = (currentPath + offset).toMutableList()
-                            },
-                            onStrokeEnd = {
-                                if (currentPath.isNotEmpty()) {
-                                    strokes.add(
-                                        InkStroke(
-                                            points = currentPath.toList(),
-                                            color = inkColor,
-                                            width = strokeWidth
-                                        )
-                                    )
-                                    currentPath = mutableListOf()
-                                    
-                                    // Simulate recognition after lift-off
-                                    if (strokes.size == 5) {
-                                        recognizedText = "Patient denies chest pain but has BP 145/90"
-                                    }
-                                }
+                            onRecognitionRequest = { strokes ->
+                                viewModel.requestRecognition(strokes)
                             }
                         )
                         
-                        if (recognizedText.isNotEmpty()) {
-                            RecognizedTextOverlay(text = recognizedText)
+                        // Display recognized text from ViewModel
+                        val currentRecognizedText by viewModel.recognizedText.collectAsState()
+                        if (currentRecognizedText.isNotEmpty()) {
+                            RecognizedTextOverlay(text = currentRecognizedText)
                         }
                     }
                 }
@@ -346,114 +341,7 @@ private fun SegmentedButton(
     }
 }
 
-@Composable
-private fun ColorPalette(
-    selectedColor: Color,
-    onColorSelected: (Color) -> Unit
-) {
-    val colors = listOf(
-        InkColors.Black,
-        InkColors.Blue,
-        InkColors.Red,
-        InkColors.Green
-    )
-    
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        colors.forEach { color ->
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .background(color, RoundedCornerShape(6.dp))
-                    .then(
-                        if (color == selectedColor) {
-                            Modifier.padding(2.dp)
-                        } else Modifier
-                    )
-            ) {
-                IconButton(
-                    onClick = { onColorSelected(color) },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (color == selectedColor) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun InkCanvas(
-    strokes: List<InkStroke>,
-    currentPath: List<Offset>,
-    currentColor: Color,
-    strokeWidth: Float,
-    onStrokeStart: (Offset) -> Unit,
-    onStrokeDrag: (Offset) -> Unit,
-    onStrokeEnd: () -> Unit
-) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White, RoundedCornerShape(12.dp))
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset -> onStrokeStart(offset) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        onStrokeDrag(change.position)
-                    },
-                    onDragEnd = { onStrokeEnd() }
-                )
-            }
-    ) {
-        // Draw existing strokes
-        strokes.forEach { stroke ->
-            if (stroke.points.size > 1) {
-                val path = Path().apply {
-                    moveTo(stroke.points.first().x, stroke.points.first().y)
-                    stroke.points.drop(1).forEach { point ->
-                        lineTo(point.x, point.y)
-                    }
-                }
-                drawPath(
-                    path = path,
-                    color = stroke.color,
-                    style = Stroke(
-                        width = stroke.width,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                )
-            }
-        }
-        
-        // Draw current stroke
-        if (currentPath.size > 1) {
-            val path = Path().apply {
-                moveTo(currentPath.first().x, currentPath.first().y)
-                currentPath.drop(1).forEach { point ->
-                    lineTo(point.x, point.y)
-                }
-            }
-            drawPath(
-                path = path,
-                color = currentColor,
-                style = Stroke(
-                    width = strokeWidth,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
-        }
-    }
-}
 
 @Composable
 private fun TypedDocumentationArea(
@@ -506,9 +394,4 @@ private fun RecognizedTextOverlay(text: String) {
     }
 }
 
-// Data class for ink strokes
-data class InkStroke(
-    val points: List<Offset>,
-    val color: Color,
-    val width: Float
-)
+

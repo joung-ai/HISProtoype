@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
 fun PNDFDrugSearchField(
     value: String,
     onValueChange: (String) -> Unit,
-    onDrugSelected: (PNDFDrug?) -> Unit,
+    onDrugSelected: (DrugSearchResult) -> Unit, // Changed from PNDFDrug?
     searchResults: List<DrugSearchResult>,
     isLoading: Boolean,
     modifier: Modifier = Modifier
@@ -75,7 +75,7 @@ fun PNDFDrugSearchField(
                         DrugResultItem(
                             result = result,
                             onClick = {
-                                onDrugSelected(result.drug)
+                                onDrugSelected(result)
                                 showDropdown = false
                             }
                         )

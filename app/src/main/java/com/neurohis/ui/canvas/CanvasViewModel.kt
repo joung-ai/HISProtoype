@@ -76,6 +76,7 @@ class CanvasViewModel @Inject constructor(
     fun requestRecognition(strokes: List<InkStroke>) {
         viewModelScope.launch {
             _isRecognizing.value = true
+            android.util.Log.d("CanvasViewModel", "Requesting recognition for ${strokes.size} strokes")
             
             try {
                 // Convert to ML Kit format
@@ -96,6 +97,7 @@ class CanvasViewModel @Inject constructor(
                 
                 when (response) {
                     is RecognitionResponse.Success -> {
+                        android.util.Log.d("CanvasViewModel", "Recognition success: ${response.bestCandidate}")
                         // Append recognized text
                         val newText = if (_recognizedText.value.isEmpty()) {
                             response.bestCandidate
@@ -116,12 +118,14 @@ class CanvasViewModel @Inject constructor(
                         )
                     }
                     is RecognitionResponse.Empty -> {
-                        // No text recognized
+                        android.util.Log.d("CanvasViewModel", "Recognition returned empty")
                     }
                     is RecognitionResponse.Error -> {
-                        // Handle error
+                        android.util.Log.e("CanvasViewModel", "Recognition error: ${response.message}")
                     }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("CanvasViewModel", "Exception in requestRecognition", e)
             } finally {
                 _isRecognizing.value = false
             }
