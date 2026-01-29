@@ -24,6 +24,14 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        val localProperties = Properties()
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localProperties.load(FileInputStream(localPropertiesFile))
+        }
+        val icd10BaseUrl = localProperties.getProperty("icd10.api.base.url") ?: "PLACE_REAL_API_URL_HERE"
+        buildConfigField("String", "ICD10_API_BASE_URL", "\"$icd10BaseUrl\"")
     }
 
     signingConfigs {
@@ -64,6 +72,7 @@ android {
     
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     
     composeOptions {
