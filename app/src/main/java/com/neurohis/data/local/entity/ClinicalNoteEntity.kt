@@ -47,7 +47,12 @@ data class ClinicalNoteEntity(
     val isSigned: Boolean = false,
     val signedAt: LocalDateTime? = null,
     val signedBy: String? = null,
-    val signatureData: String? = null,  // Digital signature
+    val signerName: String? = null,
+    val signerRole: String? = null,
+    val signatureType: String? = null,  // BIOMETRIC, DEVICE_CREDENTIAL, HANDWRITTEN
+    val signatureId: String? = null,
+    val signatureHash: String? = null,  // Hash of document content at signing
+    val signatureData: String? = null,  // Full signature JSON or handwritten image Base64
     
     // Author
     val authorId: String,
@@ -68,5 +73,10 @@ data class ClinicalNoteEntity(
     val serverVersion: Long = 0,
     val lastModified: LocalDateTime = LocalDateTime.now(),
     val lastSyncedAt: LocalDateTime? = null,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+
+    // Transmission lock (Store-and-Forward)
+    val transmissionStatus: String = "LOCAL",  // LOCAL, PENDING_TRANSMISSION, TRANSMITTED, LOCKED
+    val transmittedAt: LocalDateTime? = null,
+    val isEditable: Boolean = true
 )

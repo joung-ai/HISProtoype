@@ -26,6 +26,9 @@ class InkRecognitionService @Inject constructor(
     private var recognizer: DigitalInkRecognizer? = null
     private var currentModel: DigitalInkRecognitionModel? = null
     
+    /** Whether the recognizer is initialized and ready for recognition */
+    val isInitialized: Boolean get() = recognizer != null
+    
     companion object {
         const val DEFAULT_LANGUAGE = "en-US"
         const val LIFT_OFF_DELAY_MS = 800L  // Configurable delay before recognition

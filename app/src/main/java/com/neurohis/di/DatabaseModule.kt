@@ -6,6 +6,7 @@ import com.neurohis.data.local.dao.*
 import com.neurohis.philhealth.cf4.PendingClaimDao
 import com.neurohis.philhealth.ref.Icd10Dao
 import com.neurohis.philhealth.pndf.PNDFDrugDao
+import com.neurohis.philhealth.pndf.HospitalFormularyDao
 import com.neurohis.philhealth.konsulta.FPERecordDao
 import com.neurohis.security.KeyStoreManager
 import dagger.Module
@@ -86,5 +87,10 @@ object DatabaseModule {
     @Provides
     fun provideIcd10Dao(database: NeuroHISDatabase): com.neurohis.philhealth.ref.Icd10Dao {
         return database.icd10Dao()
+    }
+
+    @Provides
+    fun provideHospitalFormularyDao(database: NeuroHISDatabase): HospitalFormularyDao {
+        return database.hospitalFormularyDao()
     }
 }

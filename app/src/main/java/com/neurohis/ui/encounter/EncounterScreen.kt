@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.neurohis.philhealth.konsulta.KonsultaFPEWizard
 import com.neurohis.philhealth.konsulta.FPERecord
+import com.neurohis.ui.components.LockedRecordBanner
+import com.neurohis.ui.components.TransmissionStatusBadge
+import com.neurohis.ui.components.TransmissionStatusUI
 
 /**
  * Clinical Encounter Screen
@@ -38,6 +41,12 @@ fun EncounterScreen(
     val scope = rememberCoroutineScope()
     var fpeCompleted by remember { mutableStateOf(false) }
     var completedFPERecord by remember { mutableStateOf<FPERecord?>(null) }
+
+    // Transmission status - in real app, this would come from the database/viewModel
+    var transmissionStatus by remember { mutableStateOf(TransmissionStatusUI.LOCAL) }
+    val isRecordLocked = transmissionStatus == TransmissionStatusUI.TRANSMITTED ||
+            transmissionStatus == TransmissionStatusUI.LOCKED ||
+            transmissionStatus == TransmissionStatusUI.CLAIM_FILED
     
     // Verification Toast Logic
     val uiState by viewModel.uiState.collectAsState()
@@ -90,19 +99,57 @@ fun EncounterScreen(
                     }
                 },
                 actions = {
-                    // Quick action buttons
-                    IconButton(onClick = { /* Add vitals */ }) {
-                        Icon(Icons.Default.Favorite, "Add Vitals")
+                    // Transmission status badge
+                    TransmissionStatusBadge(
+                        status = transmissionStatus,
+                        showLabel = false
+                    )
+
+                    // Quick action buttons - disabled when locked
+                    IconButton(
+                        onClick = { /* Add vitals */ },
+                        enabled = !isRecordLocked
+                    ) {
+                        Icon(
+                            Icons.Default.Favorite,
+                            "Add Vitals",
+                            tint = if (isRecordLocked)
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            else
+                                MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    IconButton(onClick = { /* Add order */ }) {
-                        Icon(Icons.Default.Assignment, "Add Order")
+                    IconButton(
+                        onClick = { /* Add order */ },
+                        enabled = !isRecordLocked
+                    ) {
+                        Icon(
+                            Icons.Default.Assignment,
+                            "Add Order",
+                            tint = if (isRecordLocked)
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            else
+                                MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    IconButton(onClick = { 
-                        // TRIGGER VERIFICATION
-                        android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in EncounterScreen")
-                        viewModel.finalizeNote(encounterId)
-                    }) {
-                        Icon(Icons.Default.Edit, "Sign Note") // Renamed for clarity
+                    IconButton(
+                        onClick = {
+                            // TRIGGER VERIFICATION
+                            android.util.Log.d("NEUROHIS_DEBUG", "UI: Sign Note Button CLICKED in EncounterScreen")
+                            viewModel.finalizeNote(encounterId)
+                            // After successful sign, update status to pending sync
+                            transmissionStatus = TransmissionStatusUI.PENDING
+                        },
+                        enabled = !isRecordLocked
+                    ) {
+                        Icon(
+                            if (isRecordLocked) Icons.Default.Lock else Icons.Default.Edit,
+                            "Sign Note",
+                            tint = if (isRecordLocked)
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            else
+                                MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -111,11 +158,14 @@ fun EncounterScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { /* Add new event */ },
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Icon(Icons.Default.Add, "Add Event")
+            // Hide FAB when record is locked
+            if (!isRecordLocked) {
+                FloatingActionButton(
+                    onClick = { /* Add new event */ },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(Icons.Default.Add, "Add Event")
+                }
             }
         }
     ) { padding ->
@@ -124,6 +174,12 @@ fun EncounterScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            // Locked Record Banner - shows when record is transmitted/locked
+            LockedRecordBanner(
+                status = transmissionStatus,
+                transmittedAt = if (isRecordLocked) "Jan 21, 2026 14:30" else null
+            )
+
             // Encounter Header Card
             EncounterHeaderCard(encounter = encounter)
             

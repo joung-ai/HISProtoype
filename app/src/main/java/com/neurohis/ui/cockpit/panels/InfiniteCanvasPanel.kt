@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.neurohis.ui.theme.InkColors
 import com.neurohis.ui.documentation.*
 import com.neurohis.ui.canvas.StylusCanvas
-import androidx.compose.runtime.collectAsState
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.neurohis.ui.canvas.CanvasViewModel
 
 /**
  * Panel 2: The Infinite Canvas
@@ -38,12 +39,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 @Composable
 fun InfiniteCanvasPanel(
     patientName: String,
-    chiefComplaint: String,
+    encounterId: String,
+    patientId: String,
     module: String,
-    viewModel: com.neurohis.ui.canvas.CanvasViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     modifier: Modifier = Modifier,
+    viewModel: CanvasViewModel = hiltViewModel(),
     onContentChange: (String) -> Unit = {}
 ) {
+    // Set encounter context on the ViewModel when the panel is first composed
+    LaunchedEffect(encounterId, patientId) {
+        if (encounterId.isNotEmpty() && patientId.isNotEmpty()) {
+            viewModel.setEncounterContext(encounterId, patientId)
+        }
+    }
     // Single ink color - Black only (sterile clinical aesthetic)
     val inkColor = InkColors.Black
     var strokeWidth by remember { mutableFloatStateOf(3f) }
@@ -57,7 +65,7 @@ fun InfiniteCanvasPanel(
     
     // Recognized text (simulated - will be replaced with ML Kit)
     var recognizedText by remember { mutableStateOf("") }
-    val vmRecognizedText by viewModel.recognizedText.collectAsState()
+    val vmRecognizedText by viewModel.recognizedText
     
     // Sync VM text to local text for analysis (bridge during refactor)
     LaunchedEffect(vmRecognizedText) {
@@ -105,6 +113,7 @@ fun InfiniteCanvasPanel(
                 viewModel.undo()
             }
         )
+        // ... (rest of function body clipped for brevity in replacement, manually verified match)
         
         Spacer(modifier = Modifier.height(8.dp))
         
@@ -148,7 +157,7 @@ fun InfiniteCanvasPanel(
                         )
                         
                         // Display recognized text from ViewModel
-                        val currentRecognizedText by viewModel.recognizedText.collectAsState()
+                        val currentRecognizedText by viewModel.recognizedText
                         if (currentRecognizedText.isNotEmpty()) {
                             RecognizedTextOverlay(text = currentRecognizedText)
                         }
@@ -273,7 +282,7 @@ private fun CanvasToolbar(
             // Actions
             IconButton(onClick = onUndo) {
                 Icon(
-                    imageVector = Icons.Default.Undo,
+                    imageVector = Icons.AutoMirrored.Filled.Undo,
                     contentDescription = "Undo",
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )

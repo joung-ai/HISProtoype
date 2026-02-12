@@ -1,6 +1,7 @@
 package com.neurohis.philhealth.pndf
 
 import androidx.room.*
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -11,30 +12,37 @@ interface PNDFDrugDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(drugs: List<PNDFDrug>)
-    
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(drug: PNDFDrug)
-    
+
     @Query("SELECT * FROM pndf_drugs WHERE pndfCode = :code")
     suspend fun getByCode(code: String): PNDFDrug?
-    
+
     /**
      * Search by generic name (primary search).
      */
     @Query("""
-        SELECT * FROM pndf_drugs 
-        WHERE genericName LIKE :query 
+        SELECT * FROM pndf_drugs
+        WHERE genericName LIKE :query
         ORDER BY isEssentialDrug DESC, genericName ASC
         LIMIT 20
     """)
     suspend fun searchByGeneric(query: String): List<PNDFDrug>
-    
+
     /**
-     * Search across all searchable fields.
+     * Full-text search using FTS4 virtual table.
+     * Uses @RawQuery because FTS table is created via SQL, not as Room entity.
+     */
+    @RawQuery
+    suspend fun searchFtsRaw(query: SupportSQLiteQuery): List<PNDFDrug>
+
+    /**
+     * Search across all searchable fields (LIKE-based fallback).
      */
     @Query("""
-        SELECT * FROM pndf_drugs 
-        WHERE searchTerms LIKE :query 
+        SELECT * FROM pndf_drugs
+        WHERE searchTerms LIKE :query
         ORDER BY isEssentialDrug DESC, genericName ASC
         LIMIT 30
     """)

@@ -37,7 +37,9 @@ class SessionManager @Inject constructor(
         private val KEY_PERMISSIONS = stringPreferencesKey("permissions")
         private val KEY_SESSION_EXPIRY = longPreferencesKey("session_expiry")
         private val KEY_LAST_ACTIVITY = longPreferencesKey("last_activity")
-        
+        private val KEY_FACILITY_ID = stringPreferencesKey("facility_id")
+        private val KEY_FACILITY_NAME = stringPreferencesKey("facility_name")
+
         private const val SESSION_DURATION_HOURS = 8L  // 8 hour shift
         private const val IDLE_TIMEOUT_MINUTES = 15L   // Auto-lock after 15 min inactivity
     }
@@ -138,6 +140,46 @@ class SessionManager @Inject constructor(
     suspend fun hasPermission(permission: Permission): Boolean {
         val perms = context.sessionDataStore.data.first()[KEY_PERMISSIONS]
         return perms?.split(",")?.contains(permission.name) ?: false
+    }
+
+    suspend fun getCurrentUserName(): String? {
+        return context.sessionDataStore.data.first()[KEY_USER_NAME]
+    }
+    
+    suspend fun getDeviceId(): String {
+        // In a real app, this would be a persistent ID
+        return "TABLET-01" 
+    }
+    
+    suspend fun getSessionId(): String? {
+        return context.sessionDataStore.data.first()[KEY_SESSION_TOKEN]
+    }
+
+    /**
+     * Get current facility ID (hospital/clinic)
+     * Returns "DEFAULT" if not set
+     */
+    fun getFacilityId(): String? {
+        // For now, return DEFAULT as we don't have multi-facility login yet
+        // In production, this would be set during login based on user's assigned facility
+        return "DEFAULT"
+    }
+
+    /**
+     * Set facility ID (called after login when user selects facility)
+     */
+    suspend fun setFacilityId(facilityId: String, facilityName: String) {
+        context.sessionDataStore.edit { prefs ->
+            prefs[KEY_FACILITY_ID] = facilityId
+            prefs[KEY_FACILITY_NAME] = facilityName
+        }
+    }
+
+    /**
+     * Get current facility name
+     */
+    suspend fun getFacilityName(): String? {
+        return context.sessionDataStore.data.first()[KEY_FACILITY_NAME]
     }
     
     /**

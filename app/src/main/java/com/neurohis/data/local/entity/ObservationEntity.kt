@@ -46,6 +46,7 @@ data class ObservationEntity(
     val status: String,  // REGISTERED, PRELIMINARY, FINAL, AMENDED
     val category: String,  // VITAL_SIGNS, LABORATORY, IMAGING, etc.
     val code: String,  // LOINC code
+    val codeSystem: String? = "LOINC",  // Code system (LOINC, SNOMED, etc.)
     val codeDisplay: String,
     
     // Value (depending on type)
@@ -69,6 +70,9 @@ data class ObservationEntity(
     // Performer
     val performerId: String?,
     val performerName: String?,
+
+    // Device that captured the observation
+    val deviceId: String? = null,
     
     // Notes
     val note: String?,
@@ -79,5 +83,10 @@ data class ObservationEntity(
     val serverVersion: Long = 0,
     val lastModified: LocalDateTime = LocalDateTime.now(),
     val lastSyncedAt: LocalDateTime? = null,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+
+    // Transmission lock (Store-and-Forward)
+    val transmissionStatus: String = "LOCAL",  // LOCAL, PENDING_TRANSMISSION, TRANSMITTED, LOCKED
+    val transmittedAt: LocalDateTime? = null,
+    val isEditable: Boolean = true
 )

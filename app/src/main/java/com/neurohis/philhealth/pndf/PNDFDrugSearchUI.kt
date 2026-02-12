@@ -96,84 +96,177 @@ private fun DrugResultItem(
         result.drug?.isEssentialDrug == true -> ClinicalColors.SuccessContainer
         else -> MaterialTheme.colorScheme.surface
     }
-    
+
     val iconColor = when {
         !result.isPNDF -> ClinicalColors.Warning
         result.drug?.isEssentialDrug == true -> ClinicalColors.Success
         else -> MaterialTheme.colorScheme.primary
     }
-    
+
     Surface(
         onClick = onClick,
         color = backgroundColor,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Icon(
-                imageVector = when {
-                    !result.isPNDF -> Icons.Default.Warning
-                    result.drug?.isEssentialDrug == true -> Icons.Default.Star
-                    result.matchType == MatchType.BRAND_TO_GENERIC -> Icons.Default.SwapHoriz
-                    else -> Icons.Default.CheckCircle
-                },
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(24.dp)
-            )
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = result.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (result.isPNDF) FontWeight.SemiBold else FontWeight.Normal
+            // Reimbursement Badge Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // PhilHealth Status Badge
+                ReimbursementBadge(
+                    isPNDF = result.isPNDF,
+                    isEssential = result.drug?.isEssentialDrug == true
                 )
-                
-                result.subtitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
-                result.warning?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ClinicalColors.Warning,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp
+
+                // Price indicator (only for PNDF drugs)
+                result.drug?.let {
+                    PriceBadge(
+                        price = it.maxReimbursablePrice,
+                        unit = it.unitOfMeasure
                     )
                 }
             }
-            
-            // Price indicator
-            result.drug?.let {
-                Column(horizontalAlignment = Alignment.End) {
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Drug info row
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = when {
+                        !result.isPNDF -> Icons.Default.Warning
+                        result.drug?.isEssentialDrug == true -> Icons.Default.Star
+                        result.matchType == MatchType.BRAND_TO_GENERIC -> Icons.Default.SwapHoriz
+                        else -> Icons.Default.CheckCircle
+                    },
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(24.dp)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "₱${String.format("%.2f", it.maxReimbursablePrice)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = ClinicalColors.Success
+                        text = result.displayName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (result.isPNDF) FontWeight.SemiBold else FontWeight.Normal
                     )
-                    Text(
-                        text = "max/unit",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 9.sp
-                    )
+
+                    result.subtitle?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    result.warning?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ClinicalColors.Warning,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
         }
     }
-    
+
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+}
+
+/**
+ * PhilHealth Reimbursement Badge
+ * Shows "PhilHealth Reimbursable" (green) or "Out-of-Pocket" (gray/warning)
+ */
+@Composable
+private fun ReimbursementBadge(
+    isPNDF: Boolean,
+    isEssential: Boolean
+) {
+    val (badgeColor, textColor, text) = when {
+        !isPNDF -> Triple(
+            ClinicalColors.Warning.copy(alpha = 0.15f),
+            ClinicalColors.Warning,
+            "OUT-OF-POCKET"
+        )
+        isEssential -> Triple(
+            ClinicalColors.Success.copy(alpha = 0.2f),
+            ClinicalColors.Success,
+            "ESSENTIAL DRUG"
+        )
+        else -> Triple(
+            ClinicalColors.Success.copy(alpha = 0.15f),
+            ClinicalColors.Success,
+            "PhilHealth Reimbursable"
+        )
+    }
+
+    Surface(
+        color = badgeColor,
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isPNDF) Icons.Default.VerifiedUser else Icons.Default.MoneyOff,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+/**
+ * Price Badge showing max reimbursable price
+ */
+@Composable
+private fun PriceBadge(
+    price: Double,
+    unit: String
+) {
+    Surface(
+        color = ClinicalColors.Success.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = "₱${String.format("%.2f", price)}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = ClinicalColors.Success
+            )
+            Text(
+                text = "max/$unit",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+        }
+    }
 }
 
 /**

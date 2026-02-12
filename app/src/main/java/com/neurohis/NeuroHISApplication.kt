@@ -31,10 +31,11 @@ class NeuroHISApplication : Application(), Configuration.Provider {
     
     private fun scheduleSync() {
         val constraints = androidx.work.Constraints.Builder()
-            .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)
+            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
             .build()
             
-        val syncRequest = androidx.work.PeriodicWorkRequestBuilder<com.neurohis.philhealth.sync.PhilHealthSyncWorker>(
+        // Existing PhilHealth Sync
+        val philHealthRequest = androidx.work.PeriodicWorkRequestBuilder<com.neurohis.philhealth.sync.PhilHealthSyncWorker>(
             15, java.util.concurrent.TimeUnit.MINUTES
         )
         .setConstraints(constraints)
@@ -43,7 +44,20 @@ class NeuroHISApplication : Application(), Configuration.Provider {
         androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "PhilHealthSync",
             androidx.work.ExistingPeriodicWorkPolicy.KEEP,
-            syncRequest
+            philHealthRequest
+        )
+
+        // NEW: Unidirectional Clinical Sync
+        val uniSyncRequest = androidx.work.PeriodicWorkRequestBuilder<com.neurohis.sync.UnidirectionalSyncWorker>(
+            15, java.util.concurrent.TimeUnit.MINUTES
+        )
+        .setConstraints(constraints)
+        .build()
+
+        androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "UnidirectionalSync",
+            androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+            uniSyncRequest
         )
     }
 }

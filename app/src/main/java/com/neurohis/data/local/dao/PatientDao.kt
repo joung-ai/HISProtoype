@@ -45,6 +45,9 @@ interface PatientDao {
     
     @Query("SELECT COUNT(*) FROM patients WHERE syncStatus = 'PENDING'")
     fun getPendingSyncCount(): Flow<Int>
+
+    @Query("UPDATE patients SET syncStatus = 'PENDING' WHERE syncStatus = 'FAILED' AND isDeleted = 0")
+    suspend fun resetFailedSyncStatus()
     
     @Query("SELECT * FROM patients WHERE lastModified > :since AND isDeleted = 0")
     suspend fun getPatientsModifiedSince(since: java.time.LocalDateTime): List<PatientEntity>

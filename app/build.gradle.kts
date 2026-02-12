@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.serialization") version "1.9.22"
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
 }
@@ -12,6 +13,9 @@ android {
     namespace = "com.neurohis"
     compileSdk = 34
 
+    // NDK version for native canvas rendering
+    ndkVersion = "26.1.10909125"
+
     defaultConfig {
         applicationId = "com.neurohis"
         minSdk = 28
@@ -20,9 +24,25 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
+
         vectorDrawables {
             useSupportLibrary = true
+        }
+
+        // Native code configuration for sub-10ms latency canvas
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
+        // External native build configuration
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17", "-O3", "-ffast-math")
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DANDROID_ARM_NEON=TRUE"
+                )
+            }
         }
 
         val localProperties = Properties()
@@ -32,6 +52,14 @@ android {
         }
         val icd10BaseUrl = localProperties.getProperty("icd10.api.base.url") ?: "PLACE_REAL_API_URL_HERE"
         buildConfigField("String", "ICD10_API_BASE_URL", "\"$icd10BaseUrl\"")
+    }
+
+    // CMake configuration for native canvas library
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {
@@ -84,6 +112,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+// Room schema export directory for KSP
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

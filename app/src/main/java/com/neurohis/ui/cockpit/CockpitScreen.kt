@@ -99,9 +99,14 @@ fun CockpitScreen(
     }
 
     
+    // Current encounter context - in production, this comes from navigation/ViewModel
+    val currentEncounterId = "ENC-001"
+    val currentPatientId = "PAT-001"
+
     // Mock patient data - will be replaced with ViewModel
     val currentPatient = remember {
         MockPatientContext(
+            id = currentPatientId,
             name = "John Doe",
             mrn = "MRN-2026-001234",
             age = 45,
@@ -119,7 +124,8 @@ fun CockpitScreen(
                 "Aspirin 81mg daily",
                 "Lisinopril 10mg daily",
                 "Metformin 500mg BID"
-            )
+            ),
+            encounterId = currentEncounterId
         )
     }
     
@@ -131,7 +137,7 @@ fun CockpitScreen(
             scope.launch {
                 val authenticated = viewModel.authenticateUser(activity)
                 if (authenticated) {
-                    viewModel.finalizeNote("ENC-001")
+                    viewModel.finalizeNote(currentEncounterId)
                 }
             }
         } else {
@@ -141,11 +147,11 @@ fun CockpitScreen(
                 if (ctx is androidx.fragment.app.FragmentActivity) break
                 ctx = ctx.baseContext
             }
-            
+
             if (ctx is androidx.fragment.app.FragmentActivity) {
                 scope.launch {
                     if (viewModel.authenticateUser(ctx)) {
-                        viewModel.finalizeNote("ENC-001")
+                        viewModel.finalizeNote(currentEncounterId)
                     }
                 }
             } else {
@@ -193,7 +199,8 @@ fun CockpitScreen(
                 ) {
                     InfiniteCanvasPanel(
                         patientName = currentPatient.name,
-                        chiefComplaint = currentPatient.chiefComplaint,
+                        encounterId = currentEncounterId,
+                        patientId = currentPatientId,
                         module = module,
                         onContentChange = { viewModel.analyzeNoteWithAi(it) }
                     )
@@ -267,7 +274,8 @@ fun CockpitScreen(
                     ) {
                         InfiniteCanvasPanel(
                             patientName = currentPatient.name,
-                            chiefComplaint = currentPatient.chiefComplaint,
+                            encounterId = currentEncounterId,
+                            patientId = currentPatientId,
                             module = module,
                             onContentChange = { viewModel.analyzeNoteWithAi(it) }
                         )
@@ -395,6 +403,7 @@ private fun CockpitPanel(
 
 // Mock data classes - will be replaced with FHIR models
 data class MockPatientContext(
+    val id: String,
     val name: String,
     val mrn: String,
     val age: Int,
@@ -402,7 +411,8 @@ data class MockPatientContext(
     val chiefComplaint: String,
     val vitals: List<Vital>,
     val allergies: List<String>,
-    val activeMedications: List<String>
+    val activeMedications: List<String>,
+    val encounterId: String
 )
 
 data class Vital(

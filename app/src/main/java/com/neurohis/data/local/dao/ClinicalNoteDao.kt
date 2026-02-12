@@ -12,7 +12,10 @@ interface ClinicalNoteDao {
     
     @Query("SELECT * FROM clinical_notes WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY createdAt DESC")
     fun getNotesByEncounter(encounterId: String): Flow<List<ClinicalNoteEntity>>
-    
+
+    @Query("SELECT * FROM clinical_notes WHERE encounterId = :encounterId AND isDeleted = 0 ORDER BY createdAt DESC")
+    suspend fun getNotesForEncounter(encounterId: String): List<ClinicalNoteEntity>
+
     @Query("SELECT * FROM clinical_notes WHERE patientId = :patientId AND isDeleted = 0 ORDER BY createdAt DESC")
     fun getNotesByPatient(patientId: String): Flow<List<ClinicalNoteEntity>>
     
@@ -31,6 +34,12 @@ interface ClinicalNoteDao {
     // Sync
     @Query("SELECT * FROM clinical_notes WHERE syncStatus = 'PENDING' AND isDeleted = 0")
     suspend fun getPendingSyncNotes(): List<ClinicalNoteEntity>
+
+    @Query("SELECT COUNT(*) FROM clinical_notes WHERE syncStatus = 'PENDING' AND isDeleted = 0")
+    fun getPendingSyncCount(): Flow<Int>
+
+    @Query("UPDATE clinical_notes SET syncStatus = 'PENDING' WHERE syncStatus = 'FAILED' AND isDeleted = 0")
+    suspend fun resetFailedSyncStatus()
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(note: ClinicalNoteEntity): Long
@@ -55,21 +64,32 @@ interface ClinicalNoteDao {
     )
     
     @Query("""
-        UPDATE clinical_notes 
+        UPDATE clinical_notes
         SET status = 'SIGNED',
             isSigned = 1,
             signedAt = :signedAt,
             signedBy = :signedBy,
-            signatureData = :signature,
+            signerName = :signerName,
+            signerRole = :signerRole,
+            signatureType = :signatureType,
+            signatureId = :signatureId,
+            signatureHash = :signatureHash,
+            signatureData = :signatureData,
             lastModified = :signedAt,
-            syncStatus = 'PENDING'
+            syncStatus = 'PENDING',
+            isEditable = 0
         WHERE id = :noteId
     """)
     suspend fun signNote(
-        noteId: String, 
+        noteId: String,
         signedBy: String,
-        signedAt: java.time.LocalDateTime,
-        signature: String
+        signerName: String,
+        signerRole: String,
+        signatureType: String,
+        signatureId: String,
+        signatureHash: String,
+        signatureData: String,
+        signedAt: java.time.LocalDateTime
     )
     
     @Query("UPDATE clinical_notes SET syncStatus = :status, serverVersion = :version, lastSyncedAt = :syncedAt WHERE id = :id")
@@ -77,4 +97,61 @@ interface ClinicalNoteDao {
     
     @Query("UPDATE clinical_notes SET isDeleted = 1, lastModified = :now, syncStatus = 'PENDING' WHERE id = :id")
     suspend fun softDelete(id: String, now: java.time.LocalDateTime)
+
+    // ========== DASHBOARD QUERIES ==========
+
+    /**
+     * Get notes by status (for dashboard counts)
+     */
+    @Query("SELECT * FROM clinical_notes WHERE status = :status AND isDeleted = 0")
+    suspend fun getNotesWithStatus(status: String): List<ClinicalNoteEntity>
+
+    /**
+     * Count notes by status
+     */
+    @Query("SELECT COUNT(*) FROM clinical_notes WHERE status = :status AND isDeleted = 0")
+    suspend fun countNotesByStatus(status: String): Int
+
+    // ========== TRANSMISSION LOCK METHODS ==========
+
+    /**
+     * Lock all notes for an encounter after transmission
+     */
+    @Query("""
+        UPDATE clinical_notes
+        SET transmissionStatus = 'TRANSMITTED',
+            isEditable = 0,
+            lastModified = :now
+        WHERE encounterId = :encounterId
+    """)
+    suspend fun lockByEncounter(encounterId: String, now: java.time.LocalDateTime)
+
+    /**
+     * Unlock all notes for an encounter (admin action)
+     */
+    @Query("""
+        UPDATE clinical_notes
+        SET transmissionStatus = 'UNLOCKED',
+            isEditable = 1,
+            lastModified = :now
+        WHERE encounterId = :encounterId
+    """)
+    suspend fun unlockByEncounter(encounterId: String, now: java.time.LocalDateTime)
+
+    /**
+     * Update transmission status for a single note
+     */
+    @Query("""
+        UPDATE clinical_notes
+        SET transmissionStatus = :status,
+            transmittedAt = :transmittedAt,
+            isEditable = :isEditable
+        WHERE id = :id
+    """)
+    suspend fun updateTransmissionStatus(
+        id: String,
+        status: String,
+        transmittedAt: java.time.LocalDateTime?,
+        isEditable: Boolean
+    )
 }

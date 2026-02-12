@@ -77,6 +77,42 @@ enum class ToolType {
 }
 
 /**
+ * Canvas tool mode
+ */
+enum class CanvasToolMode {
+    Draw,       // Normal drawing
+    Erase,      // Erase strokes
+    Select,     // Lasso selection
+    Pan,        // Pan/move canvas
+    Text        // Add text box
+}
+
+/**
+ * Recognized shape types
+ */
+enum class ShapeType {
+    Circle,
+    Rectangle,
+    Line,
+    Triangle,
+    Arrow,
+    None
+}
+
+/**
+ * Perfect geometric shape
+ */
+data class PerfectShape(
+    val id: String = UUID.randomUUID().toString(),
+    val type: ShapeType,
+    val boundingBox: BoundingBox,
+    val color: Color = InkColors.Black,
+    val strokeWidth: Float = 4f,
+    val timestamp: LocalDateTime = LocalDateTime.now(),
+    val sourceStrokeIds: List<String> = emptyList()
+)
+
+/**
  * Recognition result from ML Kit
  */
 data class RecognitionResult(
@@ -87,33 +123,110 @@ data class RecognitionResult(
 )
 
 /**
- * Canvas document containing strokes and recognized text
+ * Canvas Layer for organization
+ */
+data class CanvasLayer(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Layer 1",
+    val strokes: MutableList<InkStroke> = mutableListOf(),
+    val shapes: MutableList<PerfectShape> = mutableListOf(),
+    val isVisible: Boolean = true,
+    val isLocked: Boolean = false,
+    val opacity: Float = 1f
+)
+
+/**
+ * Canvas document containing layers, strokes and recognized text
  */
 data class CanvasDocument(
     val id: String = UUID.randomUUID().toString(),
-    val strokes: MutableList<InkStroke> = mutableListOf(),
+    val layers: MutableList<CanvasLayer> = mutableListOf(CanvasLayer(name = "Default Layer")),
     val recognizedText: MutableList<RecognizedTextBlock> = mutableListOf(),
     val createdAt: LocalDateTime = LocalDateTime.now(),
-    val modifiedAt: LocalDateTime = LocalDateTime.now()
+    var modifiedAt: LocalDateTime = LocalDateTime.now(),
+    var templateType: TemplateType = TemplateType.Blank,
+    var currentLayerIndex: Int = 0
 ) {
+    // Legacy compatibility - strokes from all layers
+    val strokes: List<InkStroke>
+        get() = layers.flatMap { it.strokes }
+
+    val currentLayer: CanvasLayer
+        get() = layers.getOrElse(currentLayerIndex) { layers.first() }
+
     fun addStroke(stroke: InkStroke) {
-        strokes.add(stroke)
+        currentLayer.strokes.add(stroke)
+        modifiedAt = LocalDateTime.now()
     }
-    
+
+    fun addShape(shape: PerfectShape) {
+        currentLayer.shapes.add(shape)
+        modifiedAt = LocalDateTime.now()
+    }
+
     fun removeStroke(strokeId: String) {
-        strokes.removeAll { it.id == strokeId }
+        layers.forEach { layer ->
+            layer.strokes.removeAll { it.id == strokeId }
+        }
+        modifiedAt = LocalDateTime.now()
     }
-    
+
+    fun removeStrokesInBounds(bounds: BoundingBox) {
+        layers.forEach { layer ->
+            layer.strokes.removeAll { stroke ->
+                val bbox = stroke.getBoundingBox()
+                boundsOverlap(bbox, bounds)
+            }
+        }
+        modifiedAt = LocalDateTime.now()
+    }
+
     fun undoLastStroke(): InkStroke? {
-        return if (strokes.isNotEmpty()) {
-            strokes.removeAt(strokes.lastIndex)
-        } else null
+        val stroke = currentLayer.strokes.lastOrNull()
+        if (stroke != null) {
+            currentLayer.strokes.removeAt(currentLayer.strokes.lastIndex)
+            modifiedAt = LocalDateTime.now()
+        }
+        return stroke
     }
-    
+
     fun clear() {
-        strokes.clear()
+        currentLayer.strokes.clear()
+        currentLayer.shapes.clear()
         recognizedText.clear()
+        modifiedAt = LocalDateTime.now()
     }
+
+    fun addLayer(name: String): CanvasLayer {
+        val layer = CanvasLayer(name = name)
+        layers.add(layer)
+        return layer
+    }
+
+    fun removeLayer(layerId: String) {
+        if (layers.size > 1) {
+            layers.removeAll { it.id == layerId }
+            if (currentLayerIndex >= layers.size) {
+                currentLayerIndex = layers.size - 1
+            }
+        }
+    }
+
+    private fun boundsOverlap(a: BoundingBox, b: BoundingBox): Boolean {
+        return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom)
+    }
+}
+
+/**
+ * Canvas template types
+ */
+enum class TemplateType {
+    Blank,
+    SOAPNote,
+    PhysicalExam,
+    AnatomyDiagram,
+    VitalSigns,
+    ProgressNote
 }
 
 /**

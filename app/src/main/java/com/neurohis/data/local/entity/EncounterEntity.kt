@@ -48,12 +48,16 @@ data class EncounterEntity(
     
     // Location
     val locationId: String?,
+    val roomNumber: String? = null,
     val bedNumber: String?,
     val departmentCode: String?,
     
     // Timing
     val startDateTime: LocalDateTime,
     val endDateTime: LocalDateTime?,
+
+    // Discharge
+    val dischargeDisposition: String? = null,  // DISCHARGED_HOME, TRANSFERRED, DECEASED, etc.
     
     // Providers (JSON array of provider IDs)
     val providersJson: String = "[]",
@@ -70,5 +74,11 @@ data class EncounterEntity(
     val serverVersion: Long = 0,
     val lastModified: LocalDateTime = LocalDateTime.now(),
     val lastSyncedAt: LocalDateTime? = null,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+
+    // Transmission lock (Store-and-Forward)
+    val transmissionStatus: String = "LOCAL",  // LOCAL, PENDING_TRANSMISSION, TRANSMITTED, LOCKED
+    val transmittedAt: LocalDateTime? = null,
+    val transmittedBy: String? = null,
+    val isEditable: Boolean = true
 )

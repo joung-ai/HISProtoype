@@ -44,6 +44,16 @@ data class MedicationRequestEntity(
     
     // Status
     val status: String,  // ACTIVE, ON_HOLD, CANCELLED, COMPLETED, STOPPED, DRAFT
+    val isSigned: Boolean = false,
+    val signedAt: LocalDateTime? = null,
+    val signedBy: String? = null,
+    val signatureData: String? = null,
+
+    // Cancellation tracking
+    val cancellationReason: String? = null,
+    val cancelledBy: String? = null,
+    val cancelledAt: LocalDateTime? = null,
+
     val intent: String,  // PROPOSAL, PLAN, ORDER
     val priority: String?,  // ROUTINE, URGENT, ASAP, STAT
     
@@ -51,6 +61,12 @@ data class MedicationRequestEntity(
     val medicationCode: String,
     val medicationDisplay: String,
     val medicationSystem: String?,  // RxNorm, NDC, etc.
+    val genericName: String? = null,
+    val brandName: String? = null,
+
+    // PNDF (Philippine National Drug Formulary) integration
+    val isPNDF: Boolean = false,
+    val pndfCode: String? = null,
     
     // Dosage (simplified)
     val dosageText: String?,
@@ -63,6 +79,7 @@ data class MedicationRequestEntity(
     
     // Additional instructions
     val patientInstructions: String?,
+    val instructions: String? = null,  // General medication instructions
     val asNeeded: Boolean = false,
     val asNeededReason: String?,
     
@@ -94,5 +111,10 @@ data class MedicationRequestEntity(
     val serverVersion: Long = 0,
     val lastModified: LocalDateTime = LocalDateTime.now(),
     val lastSyncedAt: LocalDateTime? = null,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+
+    // Transmission lock (Store-and-Forward)
+    val transmissionStatus: String = "LOCAL",  // LOCAL, PENDING_TRANSMISSION, TRANSMITTED, LOCKED
+    val transmittedAt: LocalDateTime? = null,
+    val isEditable: Boolean = true
 )
