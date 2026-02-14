@@ -57,7 +57,6 @@ enum class CanvasRenderMode {
  * - Kalman filter motion prediction
  * - Sub-10ms touch-to-photon latency
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun StylusCanvas(
     document: CanvasDocument,
