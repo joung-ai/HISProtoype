@@ -1,0 +1,33 @@
+[package]
+name = "neurohis_stroke"
+version = "0.1.0"
+edition = "2021"
+authors = ["NeuroHIS Team"]
+description = "Stroke processing and encryption for NeuroHIS native canvas"
+
+[lib]
+name = "neurohis_stroke"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+# AES-256-GCM encryption
+aes-gcm = "0.10"
+
+# Linear algebra for Kalman filter
+nalgebra = { version = "0.32", default-features = false, features = ["std"] }
+
+# Random number generation for nonces
+rand = "0.8"
+
+# Android logging
+log = "0.4"
+android_logger = "0.13"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1

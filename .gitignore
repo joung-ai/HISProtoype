@@ -3,7 +3,7 @@
 /local.properties
 /.idea/
 .DS_Store
-/build
+**/build/
 /captures
 .externalNativeBuild
 .cxx
@@ -15,3 +15,18 @@ google-services.json
 # Heap dumps
 *.hprof
 *.hprof.*
+
+# Node.js (backend)
+node_modules/
+backend/node_modules/
+
+# Generated files
+*.apk
+*.aab
+*.ap_
+*.dex
+temp_gradle_install/ 
+backend/neurohis.db 
+.claude/ 
+keystore.properties 
+nul 
