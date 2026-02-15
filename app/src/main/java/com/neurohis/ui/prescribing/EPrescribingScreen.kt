@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.neurohis.ui.theme.ClinicalColors
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.neurohis.philhealth.pndf.*
 
 /**
@@ -366,11 +368,14 @@ private fun PrescriptionBuilder(
     var quantity by remember { mutableStateOf("30") }
     var refills by remember { mutableStateOf("0") }
     var instructions by remember { mutableStateOf("") }
-    
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
+            .imePadding()
             .padding(16.dp)
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
             text = "Prescribe: ${medication.name}",
@@ -485,7 +490,9 @@ private fun PrescriptionQueue(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
             text = "Prescription Queue (${prescriptions.size})",

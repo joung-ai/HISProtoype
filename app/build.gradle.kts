@@ -12,7 +12,7 @@ plugins {
 
 android {
     namespace = "com.neurohis"
-    compileSdk = 35
+    compileSdk = 36
 
     // NDK version for native canvas rendering
     ndkVersion = "26.1.10909125"
@@ -20,7 +20,7 @@ android {
     defaultConfig {
         applicationId = "com.neurohis"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 

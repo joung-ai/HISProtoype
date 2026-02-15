@@ -84,6 +84,7 @@ object DatabaseModule {
         return database.fpeRecordDao()
     }
 
+
     @Provides
     fun provideIcd10Dao(database: NeuroHISDatabase): com.neurohis.philhealth.ref.Icd10Dao {
         return database.icd10Dao()

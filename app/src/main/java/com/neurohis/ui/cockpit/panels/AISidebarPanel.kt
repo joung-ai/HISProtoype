@@ -428,7 +428,12 @@ private fun ChatView() {
         listState.animateScrollToItem(messages.size - 1)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
         // Message List
         LazyColumn(
             state = listState,
