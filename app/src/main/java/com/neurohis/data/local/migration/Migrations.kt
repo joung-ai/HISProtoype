@@ -311,11 +311,67 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
 }
 
 /**
+ * Migration 7 → 8: Entity Field Completeness
+ *
+ * Adds remaining fields required by entity definitions:
+ * - MedicationRequestEntity: signature, dosing details, validity, reason
+ * - EncounterEntity: encounter type, triage, location, timing
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        fun addColumnIfNotExists(table: String, column: String, type: String) {
+            try {
+                db.execSQL("ALTER TABLE $table ADD COLUMN $column $type")
+            } catch (e: Exception) {
+                // Column already exists, ignore
+            }
+        }
+
+        // ========== MEDICATION REQUESTS - Signature Fields ==========
+        addColumnIfNotExists("medication_requests", "isSigned", "INTEGER NOT NULL DEFAULT 0")
+        addColumnIfNotExists("medication_requests", "signedAt", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "signedBy", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "signatureData", "TEXT DEFAULT NULL")
+
+        // ========== MEDICATION REQUESTS - Dosing Details ==========
+        addColumnIfNotExists("medication_requests", "priority", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "medicationSystem", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "doseValue", "REAL DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "doseUnit", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "patientInstructions", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "asNeeded", "INTEGER NOT NULL DEFAULT 0")
+        addColumnIfNotExists("medication_requests", "asNeededReason", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "dispenseUnit", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "numberOfRefills", "INTEGER DEFAULT NULL")
+
+        // ========== MEDICATION REQUESTS - Validity & Reason ==========
+        addColumnIfNotExists("medication_requests", "validityStart", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "validityEnd", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "reasonCode", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("medication_requests", "reasonDisplay", "TEXT DEFAULT NULL")
+
+        // ========== ENCOUNTERS - Type, Triage & Location ==========
+        addColumnIfNotExists("encounters", "encounterType", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "chiefComplaint", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "triageLevel", "INTEGER DEFAULT NULL")
+        addColumnIfNotExists("encounters", "triageNotes", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "locationId", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "bedNumber", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "departmentCode", "TEXT DEFAULT NULL")
+        addColumnIfNotExists("encounters", "endDateTime", "TEXT DEFAULT NULL")
+
+        // ========== OBSERVATIONS - Additional Fields ==========
+        addColumnIfNotExists("observations", "issuedDateTime", "TEXT DEFAULT NULL")
+    }
+}
+
+/**
  * All migrations list for database builder
  */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_3_4,
     MIGRATION_4_5,
     MIGRATION_5_6,
-    MIGRATION_6_7
+    MIGRATION_6_7,
+    MIGRATION_7_8
 )

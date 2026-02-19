@@ -12,6 +12,7 @@ import com.neurohis.data.repository.SyncRepository
 import com.neurohis.security.ClinicalRole
 import com.neurohis.security.SessionManager
 import com.neurohis.security.SessionState
+import com.neurohis.sync.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +37,7 @@ import javax.inject.Inject
 class DashboardViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val syncRepository: SyncRepository,
+    private val networkMonitor: NetworkMonitor,
     private val encounterDao: EncounterDao,
     private val patientDao: PatientDao,
     private val observationDao: ObservationDao,
@@ -91,10 +93,12 @@ class DashboardViewModel @Inject constructor(
 
     private fun observeSyncStatus() {
         viewModelScope.launch {
-            pendingSyncCount.collect { count ->
+            combine(networkMonitor.isOnline, pendingSyncCount) { online, count ->
+                Pair(online, count)
+            }.collect { (online, count) ->
                 _dashboardState.value = _dashboardState.value.copy(
                     pendingSyncCount = count,
-                    isOffline = count > 0 // Simplified offline detection
+                    isOffline = !online
                 )
             }
         }

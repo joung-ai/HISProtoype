@@ -53,7 +53,7 @@ class UnidirectionalSyncWorker @AssistedInject constructor(
                     val notes = clinicalNoteDao.getNotesForEncounter(encounterId)
 
                     // Map to DTOs
-                    val packet = PatientRecordPacketRequest(
+                    val preChecksumPacket = PatientRecordPacketRequest(
                         packetId = UUID.randomUUID().toString(),
                         packetType = "COMPLETE_ENCOUNTER",
                         patientMrn = patient.mrn,
@@ -144,10 +144,15 @@ class UnidirectionalSyncWorker @AssistedInject constructor(
                                 } else null
                             )
                         },
-                        checksum = "CHECK_SUM_TODO",
+                        checksum = "",
                         deviceId = deviceId,
                         syncTimestamp = java.time.LocalDateTime.now().toString()
                     )
+
+                    // Calculate SHA-256 checksum from packet payload
+                    val packetJson = com.google.gson.Gson().toJson(preChecksumPacket)
+                    val checksum = com.neurohis.util.HashUtil.sha256(packetJson)
+                    val packet = preChecksumPacket.copy(checksum = checksum)
 
                     // Upload
                     val response = syncApi.uploadPatientRecordPacket(packet)

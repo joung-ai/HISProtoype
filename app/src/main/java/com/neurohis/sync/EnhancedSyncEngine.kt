@@ -143,12 +143,19 @@ class EnhancedSyncEngine @Inject constructor(
     ): Boolean {
         val maxRetries = priority.maxRetries
 
+        // Resolve patient MRN via encounter -> patient chain
+        val mrn = medication.encounterId?.let { encId ->
+            encounterDao.getEncounterById(encId)?.let { enc ->
+                patientDao.getPatientById(enc.patientId)?.mrn
+            }
+        } ?: ""
+
         repeat(maxRetries) { attempt ->
             try {
                 // Build request
                 val request = PrescriptionSubmitRequest(
                     encounterId = medication.encounterId ?: "",
-                    patientMrn = "", // TODO: Get from encounter
+                    patientMrn = mrn,
                     prescriptions = listOf(
                         PrescriptionDto(
                             medicationId = medication.id,
@@ -196,11 +203,18 @@ class EnhancedSyncEngine @Inject constructor(
     ): Boolean {
         val priority = SyncPriority.CRITICAL
 
+        // Resolve patient MRN via encounter -> patient chain
+        val mrn = observation.encounterId?.let { encId ->
+            encounterDao.getEncounterById(encId)?.let { enc ->
+                patientDao.getPatientById(enc.patientId)?.mrn
+            }
+        } ?: ""
+
         repeat(priority.maxRetries) { attempt ->
             try {
                 val request = CriticalVitalAlertRequest(
                     encounterId = observation.encounterId ?: "",
-                    patientMrn = "", // TODO: Get from encounter
+                    patientMrn = mrn,
                     observation = ObservationDto(
                         observationId = observation.id,
                         type = extractVitalType(observation),
@@ -431,20 +445,76 @@ class EnhancedSyncEngine @Inject constructor(
 
     private suspend fun syncMediumPriorityItems(): TierSyncResult {
         val result = TierSyncResult()
+        val priority = SyncPriority.MEDIUM
 
         // Patient updates
         val pendingPatients = patientDao.getPendingSyncPatients()
 
         pendingPatients.forEach { patient ->
             try {
-                // TODO: Implement patient update sync
-                result.itemsSynced++
+                val synced = syncPatientUpdateWithRetry(patient, priority)
+                if (synced) result.itemsSynced++ else result.itemsFailed++
             } catch (e: Exception) {
                 result.itemsFailed++
             }
         }
 
         return result
+    }
+
+    private suspend fun syncPatientUpdateWithRetry(
+        patient: com.neurohis.data.local.entity.PatientEntity,
+        priority: SyncPriority
+    ): Boolean {
+        // Parse allergies from JSON
+        val allergies = try {
+            gson.fromJson(patient.allergiesJson, Array<String>::class.java)?.toList() ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+
+        repeat(priority.maxRetries) { attempt ->
+            try {
+                val request = PatientUpdateRequest(
+                    contactNumber = patient.phone,
+                    email = patient.email,
+                    address = AddressDto(
+                        street = patient.addressLine ?: "",
+                        barangay = "",
+                        city = patient.city ?: "",
+                        province = patient.state ?: "",
+                        zipCode = patient.postalCode ?: ""
+                    ),
+                    allergies = allergies,
+                    updatedBy = tokenStore.getUserId() ?: "SYNC_ENGINE",
+                    syncTimestamp = LocalDateTime.now().toString()
+                )
+
+                val response = patientApi.updatePatient(patient.mrn, request)
+
+                if (response.isSuccessful && response.body()?.success == true) {
+                    patientDao.updateSyncStatus(
+                        patientId = patient.id,
+                        status = "SYNCED",
+                        serverVersion = patient.localVersion,
+                        syncedAt = LocalDateTime.now()
+                    )
+                    return true
+                }
+
+            } catch (e: Exception) {
+                if (attempt < priority.maxRetries - 1) {
+                    delay(priority.getRetryDelay(attempt))
+                }
+            }
+        }
+
+        // Mark as failed after all retries exhausted
+        patientDao.updateSyncStatus(
+            patientId = patient.id,
+            status = "FAILED",
+            serverVersion = patient.serverVersion,
+            syncedAt = LocalDateTime.now()
+        )
+        return false
     }
 
     // ==================== TIER 4: LOW ====================

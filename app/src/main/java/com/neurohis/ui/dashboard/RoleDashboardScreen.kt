@@ -60,6 +60,7 @@ fun RoleDashboardScreen(
     onNavigateToResults: () -> Unit,
     onNavigateToSchedule: () -> Unit,
     onNavigateToSignatures: () -> Unit,
+    onNavigateToSyncStatus: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
@@ -91,6 +92,7 @@ fun RoleDashboardScreen(
                             onNavigateToPatients = onNavigateToPatients,
                             onNavigateToMAR = onNavigateToMAR,
                             onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSyncStatus = onNavigateToSyncStatus,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -109,6 +111,7 @@ fun RoleDashboardScreen(
                             onNavigateToResults = onNavigateToResults,
                             onNavigateToSchedule = onNavigateToSchedule,
                             onNavigateToSignatures = onNavigateToSignatures,
+                            onNavigateToSyncStatus = onNavigateToSyncStatus,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

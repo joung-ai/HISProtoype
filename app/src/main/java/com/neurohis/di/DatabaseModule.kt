@@ -94,4 +94,9 @@ object DatabaseModule {
     fun provideHospitalFormularyDao(database: NeuroHISDatabase): HospitalFormularyDao {
         return database.hospitalFormularyDao()
     }
+
+    @Provides
+    fun provideRvsDao(database: NeuroHISDatabase): com.neurohis.philhealth.ref.RvsDao {
+        return database.rvsDao()
+    }
 }

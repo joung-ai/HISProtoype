@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -489,6 +493,103 @@ private fun getAlertIconColor(alertLevel: AlertLevel): Color {
         AlertLevel.MODERATE -> BedsideAlertColors.Moderate
         AlertLevel.LOW -> BedsideAlertColors.Low
         AlertLevel.INFO -> BedsideAlertColors.Info
+    }
+}
+
+// ========== SYNC STATUS CARD ==========
+
+/**
+ * Compact sync status card for dashboards.
+ * Shows pending sync count, syncing state, and sync/retry button.
+ */
+@Composable
+fun SyncStatusCard(
+    pendingSyncCount: Int,
+    isSyncing: Boolean,
+    onSyncClick: () -> Unit,
+    onRetryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateToSyncStatus: (() -> Unit)? = null
+) {
+    val containerColor = when {
+        isSyncing -> MaterialTheme.colorScheme.primaryContainer
+        pendingSyncCount > 0 -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+
+    val contentColor = when {
+        isSyncing -> MaterialTheme.colorScheme.onPrimaryContainer
+        pendingSyncCount > 0 -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        tonalElevation = 1.dp,
+        onClick = { onNavigateToSyncStatus?.invoke() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                if (isSyncing) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (pendingSyncCount > 0)
+                            Icons.Default.CloudUpload
+                        else
+                            Icons.Default.CloudDone,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = contentColor
+                    )
+                }
+
+                Text(
+                    text = when {
+                        isSyncing -> "Syncing..."
+                        pendingSyncCount > 0 -> "$pendingSyncCount record(s) pending sync"
+                        else -> "All records synced"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor
+                )
+            }
+
+            if (!isSyncing && pendingSyncCount > 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.TextButton(onClick = onRetryClick) {
+                        Text("Retry", fontSize = 12.sp)
+                    }
+                    androidx.compose.material3.FilledTonalButton(onClick = onSyncClick) {
+                        Text("Sync Now", fontSize = 12.sp)
+                    }
+                }
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Filled.NavigateNext,
+                    contentDescription = "View details",
+                    modifier = Modifier.size(20.dp),
+                    tint = contentColor
+                )
+            }
+        }
     }
 }
 

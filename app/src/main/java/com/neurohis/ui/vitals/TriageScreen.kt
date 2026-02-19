@@ -23,9 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.neurohis.ui.theme.BedsideAlertColors
-import com.neurohis.ui.theme.BedsideDimensions
-import com.neurohis.ui.theme.BedsideModeButton
+import com.neurohis.ui.theme.ClinicalColors
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -51,6 +49,27 @@ fun TriageScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
+        // Error snackbar
+        uiState.errorMessage?.let { error ->
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                shape = RoundedCornerShape(8.dp),
+                color = ClinicalColors.CriticalContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Warning, null, tint = ClinicalColors.Critical, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { viewModel.dismissError() }) { Text("Dismiss") }
+                }
+            }
+        }
+
         // Header
         TriageHeader(
             queueCount = triageQueue.size,
@@ -66,10 +85,11 @@ fun TriageScreen(
 
         // Queue list
         if (triageQueue.isEmpty()) {
-            EmptyTriageQueue()
+            EmptyTriageQueue(onLoadDemo = { viewModel.createDemoQueue() })
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 80.dp)
             ) {
                 items(triageQueue, key = { it.encounterId }) { patient ->
                     TriagePatientCard(
@@ -114,11 +134,15 @@ private fun TriageHeader(
             )
         }
 
-        BedsideModeButton(
-            text = "Add Patient",
+        Button(
             onClick = onAddPatient,
-            icon = Icons.Default.Add
-        )
+            shape = RoundedCornerShape(12.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Add Patient")
+        }
     }
 }
 
@@ -160,7 +184,7 @@ private fun TriageLevelChip(level: TriageLevel) {
 }
 
 @Composable
-private fun EmptyTriageQueue() {
+private fun EmptyTriageQueue(onLoadDemo: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -169,17 +193,28 @@ private fun EmptyTriageQueue() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.AccessTime,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(100.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            }
             Text(
                 text = "No patients in queue",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
+            TextButton(onClick = onLoadDemo) {
+                Text("Load Demo Queue")
+            }
         }
     }
 }

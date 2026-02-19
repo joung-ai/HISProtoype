@@ -1,8 +1,9 @@
 package com.neurohis.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.Dashboard
@@ -66,7 +67,7 @@ sealed class Screen(
     data object Triage : Screen(
         route = "triage",
         title = "Triage",
-        icon = Icons.Default.Assignment,
+        icon = Icons.AutoMirrored.Filled.Assignment,
         requiredPermissions = setOf(Permission.ENCOUNTER_CREATE),
         visibleToRoles = setOf(
             ClinicalRole.REGISTERED_NURSE,
@@ -132,6 +133,15 @@ sealed class Screen(
         icon = Icons.Default.AdminPanelSettings,
         requiredPermissions = setOf(Permission.USER_MANAGE, Permission.SYSTEM_CONFIG),
         visibleToRoles = setOf(ClinicalRole.ADMIN)
+    )
+
+    /**
+     * Logout placeholder screen
+     */
+    data object Logout : Screen(
+        route = "logout",
+        title = "Logout",
+        icon = Icons.AutoMirrored.Filled.ExitToApp
     )
 
     companion object {
@@ -213,6 +223,7 @@ sealed class Screen(
 // Nested routes for patient encounters
 sealed class PatientRoute(val route: String) {
     data object List : PatientRoute("patients")
+    data object Register : PatientRoute("patients/register")
     data object Detail : PatientRoute("patient/{patientId}") {
         fun createRoute(patientId: String) = "patient/$patientId"
     }
@@ -244,5 +255,12 @@ sealed class TriageRoute(val route: String) {
     data object Queue : TriageRoute("triage/queue")
     data object Assessment : TriageRoute("triage/assessment/{encounterId}") {
         fun createRoute(encounterId: String) = "triage/assessment/$encounterId"
+    }
+}
+
+// Nested routes for clinical cockpit (encounter workspace)
+sealed class ClinicalRoute(val route: String) {
+    data object Cockpit : ClinicalRoute("cockpit/{encounterId}/{patientId}") {
+        fun createRoute(encounterId: String, patientId: String) = "cockpit/$encounterId/$patientId"
     }
 }

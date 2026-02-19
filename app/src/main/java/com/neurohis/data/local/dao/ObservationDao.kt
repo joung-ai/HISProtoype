@@ -79,6 +79,32 @@ interface ObservationDao {
     @Query("SELECT * FROM observations WHERE id = :id AND isDeleted = 0")
     suspend fun getObservationById(id: String): ObservationEntity?
 
+    // ========== LABORATORY QUERIES ==========
+
+    /**
+     * Get all lab results (category = LABORATORY), reactive Flow
+     */
+    @Query("SELECT * FROM observations WHERE category = 'LABORATORY' AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
+    fun getAllLabResults(): Flow<List<ObservationEntity>>
+
+    /**
+     * Get lab results for an encounter
+     */
+    @Query("SELECT * FROM observations WHERE encounterId = :encounterId AND category = 'LABORATORY' AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
+    fun getLabResultsByEncounter(encounterId: String): Flow<List<ObservationEntity>>
+
+    /**
+     * Get lab results by status (PENDING, PRELIMINARY, FINAL)
+     */
+    @Query("SELECT * FROM observations WHERE category = 'LABORATORY' AND status = :status AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
+    fun getLabResultsByStatus(status: String): Flow<List<ObservationEntity>>
+
+    /**
+     * Get abnormal lab results (interpretation is HIGH, LOW, or CRITICAL)
+     */
+    @Query("SELECT * FROM observations WHERE category = 'LABORATORY' AND interpretation IN ('HIGH', 'LOW', 'CRITICAL') AND isDeleted = 0 ORDER BY effectiveDateTime DESC")
+    fun getAbnormalLabResults(): Flow<List<ObservationEntity>>
+
     // ========== DASHBOARD QUERIES ==========
 
     /**

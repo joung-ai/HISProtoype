@@ -8,19 +8,17 @@ import com.neurohis.data.local.entity.EncounterEntity
 import com.neurohis.data.local.entity.PatientEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
-/**
- * ViewModel for Triage Screen
- *
- * Manages triage queue, patient intake, and ESI level assignments.
- */
 @HiltViewModel
 class TriageViewModel @Inject constructor(
     private val patientDao: PatientDao,
@@ -30,26 +28,15 @@ class TriageViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(TriageUiState())
     val uiState: StateFlow<TriageUiState> = _uiState.asStateFlow()
 
-    private val _triageQueue = MutableStateFlow<List<TriagePatientData>>(emptyList())
-    val triageQueue: StateFlow<List<TriagePatientData>> = _triageQueue.asStateFlow()
-
-    init {
-        loadTriageQueue()
-    }
-
     /**
-     * Load patients in triage (status = TRIAGED or ARRIVED)
+     * Reactive triage queue - auto-updates when encounters change.
+     * Observes active encounters and filters for TRIAGED/ARRIVED status.
      */
-    private fun loadTriageQueue() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
-            try {
-                // Get encounters in triage status
-                val triageEncounters = encounterDao.getEncountersByStatus("TRIAGED") +
-                    encounterDao.getEncountersByStatus("ARRIVED")
-
-                val queueItems = triageEncounters.mapNotNull { encounter ->
+    val triageQueue: StateFlow<List<TriagePatientData>> = encounterDao.getActiveEncountersFlow()
+        .map { encounters ->
+            encounters
+                .filter { it.status in listOf("TRIAGED", "ARRIVED") }
+                .mapNotNull { encounter ->
                     val patient = patientDao.getPatientById(encounter.patientId)
                     patient?.let {
                         TriagePatientData(
@@ -62,20 +49,12 @@ class TriageViewModel @Inject constructor(
                         )
                     }
                 }
-
-                // Sort by triage level (1 = most critical first), then by arrival time
-                _triageQueue.value = queueItems.sortedWith(
+                .sortedWith(
                     compareBy<TriagePatientData> { it.triageLevel.esiLevel }
                         .thenBy { it.arrivalTime }
                 )
-
-            } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Failed to load triage queue: ${e.message}") }
-            } finally {
-                _uiState.update { it.copy(isLoading = false) }
-            }
         }
-    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun parseTriageLevel(level: Int?): TriageLevel {
         return when (level) {
@@ -84,27 +63,18 @@ class TriageViewModel @Inject constructor(
             3 -> TriageLevel.ESI_3
             4 -> TriageLevel.ESI_4
             5 -> TriageLevel.ESI_5
-            else -> TriageLevel.ESI_3 // Default to urgent
+            else -> TriageLevel.ESI_3
         }
     }
 
-    /**
-     * Show add patient dialog
-     */
     fun showAddPatientDialog() {
         _uiState.update { it.copy(showAddPatientDialog = true) }
     }
 
-    /**
-     * Hide add patient dialog
-     */
     fun hideAddPatientDialog() {
         _uiState.update { it.copy(showAddPatientDialog = false) }
     }
 
-    /**
-     * Add a new patient to the triage queue
-     */
     fun addPatientToQueue(data: NewTriagePatient) {
         viewModelScope.launch {
             try {
@@ -112,7 +82,6 @@ class TriageViewModel @Inject constructor(
                 val patientId = UUID.randomUUID().toString()
                 val encounterId = UUID.randomUUID().toString()
 
-                // Create patient (simplified - would normally have more info)
                 val nameParts = data.patientName.split(" ", limit = 2)
                 val patient = PatientEntity(
                     id = patientId,
@@ -143,7 +112,6 @@ class TriageViewModel @Inject constructor(
                 )
                 patientDao.insert(patient)
 
-                // Create triage encounter
                 val encounter = EncounterEntity(
                     id = encounterId,
                     patientId = patientId,
@@ -171,52 +139,119 @@ class TriageViewModel @Inject constructor(
                 encounterDao.insert(encounter)
 
                 hideAddPatientDialog()
-                loadTriageQueue()
-
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Failed to add patient: ${e.message}") }
             }
         }
     }
 
-    /**
-     * Start assessment for a patient
-     */
     fun startAssessment(encounterId: String) {
         viewModelScope.launch {
-            // Update encounter status to IN_PROGRESS
             encounterDao.updateStatus(encounterId, "IN_PROGRESS", LocalDateTime.now())
-
-            // Navigate to assessment screen
             _uiState.update { it.copy(navigateToAssessment = encounterId) }
         }
     }
 
-    /**
-     * Update triage level for a patient
-     */
     fun updateTriageLevel(encounterId: String, level: TriageLevel) {
         viewModelScope.launch {
             try {
                 encounterDao.updateTriageLevel(encounterId, level.esiLevel, LocalDateTime.now())
-                loadTriageQueue() // Refresh queue to re-sort
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Failed to update triage level: ${e.message}") }
             }
         }
     }
 
-    /**
-     * Clear navigation state
-     */
+    fun dismissError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
     fun clearNavigation() {
         _uiState.update { it.copy(navigateToAssessment = null) }
     }
+
+    fun createDemoQueue() {
+        viewModelScope.launch {
+            try {
+                val now = LocalDateTime.now()
+                val demoPatients = listOf(
+                    Triple("Maria Santos", "Severe chest pain, radiating to left arm", TriageLevel.ESI_1),
+                    Triple("Jose Reyes", "High fever 39.5C, productive cough x3 days", TriageLevel.ESI_2),
+                    Triple("Ana Cruz", "Abdominal pain, nausea, vomiting since morning", TriageLevel.ESI_3),
+                    Triple("Roberto Garcia", "Laceration on right forearm, controlled bleeding", TriageLevel.ESI_4),
+                    Triple("Carmen Dela Cruz", "Sore throat, mild cough x1 week", TriageLevel.ESI_5)
+                )
+
+                demoPatients.forEachIndexed { index, (name, complaint, level) ->
+                    val patientId = UUID.randomUUID().toString()
+                    val encounterId = UUID.randomUUID().toString()
+                    val nameParts = name.split(" ", limit = 2)
+                    val arrivalTime = now.minusMinutes((index * 15 + 5).toLong())
+
+                    patientDao.insert(
+                        PatientEntity(
+                            id = patientId,
+                            mrn = "TRI-DEMO-${index + 1}",
+                            givenName = nameParts[0],
+                            familyName = nameParts.getOrElse(1) { "" },
+                            gender = null,
+                            birthDate = null,
+                            phone = null,
+                            email = null,
+                            addressLine = null,
+                            city = null,
+                            state = null,
+                            postalCode = null,
+                            allergiesJson = "[]",
+                            bloodType = null,
+                            emergencyContactName = null,
+                            emergencyContactPhone = null,
+                            emergencyContactRelation = null,
+                            photoUri = null,
+                            isActive = true,
+                            syncStatus = "PENDING",
+                            localVersion = 1,
+                            serverVersion = 0,
+                            lastModified = arrivalTime,
+                            lastSyncedAt = null,
+                            isDeleted = false
+                        )
+                    )
+
+                    encounterDao.insert(
+                        EncounterEntity(
+                            id = encounterId,
+                            patientId = patientId,
+                            status = "TRIAGED",
+                            encounterClass = "EMER",
+                            encounterType = "emergency",
+                            chiefComplaint = complaint,
+                            triageLevel = level.esiLevel,
+                            triageNotes = null,
+                            locationId = "TRIAGE",
+                            bedNumber = null,
+                            departmentCode = "ER",
+                            startDateTime = arrivalTime,
+                            endDateTime = null,
+                            providersJson = "[]",
+                            diagnosisCodesJson = "[]",
+                            clinicalNotesJson = "{}",
+                            syncStatus = "PENDING",
+                            localVersion = 1,
+                            serverVersion = 0,
+                            lastModified = arrivalTime,
+                            lastSyncedAt = null,
+                            isDeleted = false
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Failed to create demo queue: ${e.message}") }
+            }
+        }
+    }
 }
 
-/**
- * UI State for Triage Screen
- */
 data class TriageUiState(
     val isLoading: Boolean = false,
     val showAddPatientDialog: Boolean = false,

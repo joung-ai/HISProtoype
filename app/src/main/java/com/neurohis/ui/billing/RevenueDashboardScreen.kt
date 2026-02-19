@@ -2,7 +2,19 @@ package com.neurohis.ui.billing
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -37,7 +49,7 @@ fun RevenueDashboardScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedPeriod by remember { mutableStateOf("This Month") }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -57,85 +69,98 @@ fun RevenueDashboardScreen(
             )
         }
     ) { padding ->
-        LazyColumn(
+        BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(padding)
         ) {
-            // KPI Cards Row
-            item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    item {
-                        KpiCard(
-                            title = "Total Revenue",
-                            value = "₱2,847,500",
-                            change = "+12.5%",
-                            isPositive = true,
-                            icon = Icons.Default.TrendingUp
-                        )
-                    }
-                    item {
-                        KpiCard(
-                            title = "Claims Submitted",
-                            value = "342",
-                            change = "+8.2%",
-                            isPositive = true,
-                            icon = Icons.Default.Send
-                        )
-                    }
-                    item {
-                        KpiCard(
-                            title = "Collection Rate",
-                            value = "94.2%",
-                            change = "+2.1%",
-                            isPositive = true,
-                            icon = Icons.Default.AccountBalance
-                        )
-                    }
-                    item {
-                        KpiCard(
-                            title = "Days in A/R",
-                            value = "32",
-                            change = "-5 days",
-                            isPositive = true,
-                            icon = Icons.Default.Schedule
-                        )
-                    }
-                    item {
-                        KpiCard(
-                            title = "Denial Rate",
-                            value = "4.8%",
-                            change = "-1.2%",
-                            isPositive = true,
-                            icon = Icons.Default.Cancel
-                        )
+            val isPortrait = maxHeight > maxWidth
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // KPI Cards Row
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        item {
+                            KpiCard(
+                                title = "Total Revenue",
+                                value = "₱2,847,500",
+                                change = "+12.5%",
+                                isPositive = true,
+                                icon = Icons.Default.TrendingUp
+                            )
+                        }
+                        item {
+                            KpiCard(
+                                title = "Claims Submitted",
+                                value = "342",
+                                change = "+8.2%",
+                                isPositive = true,
+                                icon = Icons.Default.Send
+                            )
+                        }
+                        item {
+                            KpiCard(
+                                title = "Collection Rate",
+                                value = "94.2%",
+                                change = "+2.1%",
+                                isPositive = true,
+                                icon = Icons.Default.AccountBalance
+                            )
+                        }
+                        item {
+                            KpiCard(
+                                title = "Days in A/R",
+                                value = "32",
+                                change = "-5 days",
+                                isPositive = true,
+                                icon = Icons.Default.Schedule
+                            )
+                        }
+                        item {
+                            KpiCard(
+                                title = "Denial Rate",
+                                value = "4.8%",
+                                change = "-1.2%",
+                                isPositive = true,
+                                icon = Icons.Default.Cancel
+                            )
+                        }
                     }
                 }
-            }
-            
-            // Claims Status and Revenue Chart
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    ClaimsStatusCard(modifier = Modifier.weight(1f))
-                    RevenueByPayerCard(modifier = Modifier.weight(1f))
+
+                // Claims Status and Revenue Chart
+                if (isPortrait) {
+                    // Portrait: stack vertically
+                    item { ClaimsStatusCard(modifier = Modifier.fillMaxWidth()) }
+                    item { RevenueByPayerCard(modifier = Modifier.fillMaxWidth()) }
+                } else {
+                    // Landscape: side by side
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            ClaimsStatusCard(modifier = Modifier.weight(1f))
+                            RevenueByPayerCard(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
-            }
-            
-            // Aging A/R
-            item {
-                AgingARCard()
-            }
-            
-            // Recent Claims
-            item {
-                RecentClaimsCard()
+
+                // Aging A/R
+                item {
+                    AgingARCard(isPortrait = isPortrait)
+                }
+
+                // Recent Claims
+                item {
+                    RecentClaimsCard()
+                }
             }
         }
     }
@@ -364,7 +389,7 @@ private fun PayerRevenueRow(payer: PayerRevenue) {
 }
 
 @Composable
-private fun AgingARCard() {
+private fun AgingARCard(isPortrait: Boolean = false) {
     val agingData = listOf(
         AgingBucket("0-30 days", 850000.0, Color(0xFF4CAF50)),
         AgingBucket("31-60 days", 320000.0, Color(0xFFFFA726)),
@@ -372,7 +397,7 @@ private fun AgingARCard() {
         AgingBucket("90+ days", 85000.0, Color(0xFFE53935))
     )
     val totalAR = agingData.sumOf { it.amount }
-    
+
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -391,44 +416,87 @@ private fun AgingARCard() {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            
+
             Spacer(modifier = Modifier.height(16.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                agingData.forEach { bucket ->
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.medium,
-                        color = bucket.color.copy(alpha = 0.1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = bucket.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = bucket.color
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "₱${String.format("%,.0f", bucket.amount)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = bucket.color
-                            )
-                            Text(
-                                text = "${((bucket.amount / totalAR) * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+
+            if (isPortrait) {
+                // Portrait: 2x2 grid
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    agingData.take(2).forEach { bucket ->
+                        AgingBucketItem(
+                            bucket = bucket,
+                            totalAR = totalAR,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    agingData.drop(2).forEach { bucket ->
+                        AgingBucketItem(
+                            bucket = bucket,
+                            totalAR = totalAR,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            } else {
+                // Landscape: 4 in a row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    agingData.forEach { bucket ->
+                        AgingBucketItem(
+                            bucket = bucket,
+                            totalAR = totalAR,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AgingBucketItem(
+    bucket: AgingBucket,
+    totalAR: Double,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = bucket.color.copy(alpha = 0.1f)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = bucket.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = bucket.color
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "₱${String.format("%,.0f", bucket.amount)}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = bucket.color
+            )
+            Text(
+                text = "${((bucket.amount / totalAR) * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

@@ -7,13 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 
 /**
  * Billing Hub Screen
- * 
+ *
  * Central hub for all billing/financial operations with tab navigation:
  * - Revenue Dashboard
+ * - PhilHealth CF4 Claims (real data from PendingClaimDao)
  * - Charge Capture
  * - Insurance Verification
  */
@@ -23,17 +23,18 @@ fun BillingHubScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    
+
     val tabs = listOf(
         TabItem("Dashboard", Icons.Default.Dashboard),
+        TabItem("CF4 Claims", Icons.Default.Description),
         TabItem("Charges", Icons.Default.Receipt),
         TabItem("Insurance", Icons.Default.HealthAndSafety)
     )
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     Text(
                         text = "Billing & Revenue",
                         fontWeight = FontWeight.Bold
@@ -50,8 +51,8 @@ fun BillingHubScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Tab Row
-            TabRow(
+            // Tab Row - ScrollableTabRow for 4 tabs on tablet
+            ScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.primary
@@ -65,12 +66,13 @@ fun BillingHubScreen(
                     )
                 }
             }
-            
+
             // Content
             when (selectedTab) {
                 0 -> RevenueDashboardScreen()
-                1 -> ChargeCaptureScreen()
-                2 -> InsuranceVerificationScreen()
+                1 -> CF4ClaimsScreen()
+                2 -> ChargeCaptureScreen()
+                3 -> InsuranceVerificationScreen()
             }
         }
     }

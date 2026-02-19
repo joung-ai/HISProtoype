@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +31,11 @@ import com.neurohis.security.Permission
 import com.neurohis.security.RolePermissions
 import com.neurohis.security.SessionManager
 import com.neurohis.security.SessionState
+import com.neurohis.security.AuthRepository
+import com.neurohis.sync.NetworkMonitor
 import com.neurohis.ui.admin.AdminHubScreen
+import com.neurohis.ui.auth.LoginScreen
+import com.neurohis.ui.auth.LoginViewModel
 import com.neurohis.ui.billing.BillingHubScreen
 import com.neurohis.ui.clinical.ClinicalHubScreen
 import com.neurohis.ui.cockpit.CockpitScreen
@@ -39,7 +44,13 @@ import com.neurohis.ui.components.OfflineStatusBar
 import com.neurohis.ui.components.OfflineStatusState
 import com.neurohis.ui.components.SyncStatus
 import com.neurohis.ui.dashboard.RoleDashboardScreen
+import com.neurohis.ui.laboratory.LaboratoryScreen
+import com.neurohis.ui.navigation.ClinicalRoute
+import com.neurohis.ui.navigation.PatientRoute
 import com.neurohis.ui.navigation.Screen
+import com.neurohis.ui.patients.PatientDetailScreen
+import com.neurohis.ui.patients.PatientListScreen
+import com.neurohis.ui.patients.PatientRegistrationScreen
 import com.neurohis.ui.vitals.VitalsFlowsheetScreen
 import com.neurohis.ui.vitals.TriageScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -57,7 +69,8 @@ import javax.inject.Inject
 @HiltViewModel
 class NeuroHISAppViewModel @Inject constructor(
     private val sessionManager: SessionManager,
-    private val syncRepository: SyncRepository
+    private val syncRepository: SyncRepository,
+    private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
     val sessionState: StateFlow<SessionState> = sessionManager.sessionState
@@ -83,16 +96,34 @@ class NeuroHISAppViewModel @Inject constructor(
     private val _syncStatusState = MutableStateFlow(OfflineStatusState())
     val syncStatusState: StateFlow<OfflineStatusState> = _syncStatusState.asStateFlow()
 
+    /**
+     * Real-time network connectivity from ConnectivityManager
+     */
+    val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = networkMonitor.isCurrentlyOnline()
+        )
+
     init {
-        observeSyncStatus()
+        observeConnectivityAndSync()
     }
 
-    private fun observeSyncStatus() {
+    private fun observeConnectivityAndSync() {
         viewModelScope.launch {
-            pendingSyncCount.collect { count ->
+            combine(isOnline, pendingSyncCount) { online, count ->
+                Pair(online, count)
+            }.collect { (online, count) ->
                 _syncStatusState.value = _syncStatusState.value.copy(
+                    connectionStatus = if (online) ConnectionStatus.ONLINE else ConnectionStatus.OFFLINE,
                     pendingRecordCount = count,
-                    syncStatus = if (count > 0) SyncStatus.PENDING else SyncStatus.IDLE
+                    syncStatus = when {
+                        _syncStatusState.value.syncStatus == SyncStatus.SYNCING -> SyncStatus.SYNCING
+                        _syncStatusState.value.syncStatus == SyncStatus.FAILED -> SyncStatus.FAILED
+                        count > 0 -> SyncStatus.PENDING
+                        else -> SyncStatus.IDLE
+                    }
                 )
             }
         }
@@ -129,6 +160,15 @@ class NeuroHISAppViewModel @Inject constructor(
             triggerSync()
         }
     }
+
+    /**
+     * Logout current user
+     */
+    fun logout() {
+        viewModelScope.launch {
+            sessionManager.logout()
+        }
+    }
 }
 
 /**
@@ -148,29 +188,54 @@ fun NeuroHISApp(
 ) {
     val sessionState by viewModel.sessionState.collectAsState()
     val syncStatusState by viewModel.syncStatusState.collectAsState()
+
+    // Show LoginScreen when not authenticated
+    when (sessionState) {
+        is SessionState.Active -> {
+            AuthenticatedApp(
+                sessionState = sessionState as SessionState.Active,
+                syncStatusState = syncStatusState,
+                navController = navController,
+                viewModel = viewModel
+            )
+        }
+        else -> {
+            // Show login screen for LoggedOut, Expired, IdleLocked
+            val loginViewModel: LoginViewModel = hiltViewModel()
+            val loginUiState by loginViewModel.uiState.collectAsState()
+
+            LoginScreen(
+                onLogin = { username, password -> loginViewModel.login(username, password) },
+                onBiometricLogin = { /* TODO: Biometric re-auth */ },
+                isBiometricAvailable = false,
+                isLoading = loginUiState.isLoading,
+                errorMessage = loginUiState.errorMessage,
+                onDemoLogin = { role -> loginViewModel.demoLogin(role) }
+            )
+        }
+    }
+}
+
+/**
+ * Main authenticated app content - shown only after successful login
+ */
+@Composable
+private fun AuthenticatedApp(
+    sessionState: SessionState.Active,
+    syncStatusState: OfflineStatusState,
+    navController: NavHostController,
+    viewModel: NeuroHISAppViewModel
+) {
     var isNavRailExpanded by remember { mutableStateOf(false) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Determine role and permissions from session state
     val (currentRole, permissions, visibleScreens, homeScreen) = remember(sessionState) {
-        when (val state = sessionState) {
-            is SessionState.Active -> {
-                val role = state.role
-                val perms = state.permissions
-                val screens = Screen.getScreensForRole(role, perms)
-                val home = Screen.getHomeScreenForRole(role)
-                RoleContext(role, perms, screens, home)
-            }
-            else -> {
-                // Default to admin-level access for development/test state
-                val defaultRole = ClinicalRole.ADMIN
-                val defaultPerms = RolePermissions.getPermissions(defaultRole)
-                val screens = Screen.getScreensForRole(defaultRole, defaultPerms)
-                val home = Screen.getHomeScreenForRole(defaultRole)
-                RoleContext(defaultRole, defaultPerms, screens, home)
-            }
-        }
+        val role = sessionState.role
+        val perms = sessionState.permissions
+        val screens = Screen.getScreensForRole(role, perms)
+        val home = Screen.getHomeScreenForRole(role)
+        RoleContext(role, perms, screens, home)
     }
 
     Column(
@@ -201,7 +266,8 @@ fun NeuroHISApp(
                     launchSingleTop = true
                     restoreState = true
                 }
-            }
+            },
+            onLogout = { viewModel.logout() }
         )
 
         // Main Content Area - role-based start destination
@@ -217,14 +283,22 @@ fun NeuroHISApp(
                 RoleDashboardScreen(
                     onNavigateToVitals = { navController.navigate(Screen.VitalsFlowsheet.route) },
                     onNavigateToTriage = { navController.navigate(Screen.Triage.route) },
-                    onNavigateToPatients = { navController.navigate(Screen.Outpatient.route) },
+                    onNavigateToPatients = { navController.navigate(PatientRoute.List.route) },
                     onNavigateToMAR = { navController.navigate(Screen.VitalsFlowsheet.route) }, // TODO: MAR screen
                     onNavigateToOrders = { navController.navigate(Screen.Laboratory.route) }, // TODO: Orders screen
                     onNavigateToCanvas = { navController.navigate(Screen.Clinical.route) },
                     onNavigateToPrescribing = { navController.navigate(Screen.Clinical.route) }, // Clinical has prescribing tab
                     onNavigateToResults = { navController.navigate(Screen.Laboratory.route) },
                     onNavigateToSchedule = { navController.navigate(Screen.Outpatient.route) },
-                    onNavigateToSignatures = { navController.navigate(Screen.Clinical.route) }
+                    onNavigateToSignatures = { navController.navigate(Screen.Clinical.route) },
+                    onNavigateToSyncStatus = { navController.navigate("sync_status") }
+                )
+            }
+
+            // ========== SYNC STATUS ==========
+            composable("sync_status") {
+                com.neurohis.ui.sync.SyncStatusScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -236,6 +310,48 @@ fun NeuroHISApp(
                 TriageScreen()
             }
 
+            // ========== PATIENT LIST ==========
+            composable(PatientRoute.List.route) {
+                PatientListScreen(
+                    onPatientClick = { patientId ->
+                        navController.navigate(PatientRoute.Detail.createRoute(patientId))
+                    },
+                    onNewPatientClick = {
+                        navController.navigate(PatientRoute.Register.route)
+                    }
+                )
+            }
+
+            // ========== PATIENT REGISTRATION ==========
+            composable(PatientRoute.Register.route) {
+                PatientRegistrationScreen(
+                    onBack = { navController.popBackStack() },
+                    onPatientSaved = { patientId ->
+                        navController.navigate(PatientRoute.Detail.createRoute(patientId)) {
+                            popUpTo(PatientRoute.List.route)
+                        }
+                    }
+                )
+            }
+
+            // ========== PATIENT DETAIL ==========
+            composable(
+                route = PatientRoute.Detail.route,
+                arguments = listOf(
+                    androidx.navigation.navArgument("patientId") {
+                        type = androidx.navigation.NavType.StringType
+                    }
+                )
+            ) { backStackEntry ->
+                val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
+                PatientDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onEncounterClick = { encounterId ->
+                        navController.navigate(ClinicalRoute.Cockpit.createRoute(encounterId, patientId))
+                    }
+                )
+            }
+
             // ========== SHARED CLINICAL SCREENS ==========
             composable(Screen.Inpatient.route) {
                 CockpitScreen(module = "Inpatient")
@@ -244,10 +360,33 @@ fun NeuroHISApp(
                 CockpitScreen(module = "Outpatient")
             }
             composable(Screen.Clinical.route) {
-                ClinicalHubScreen()
+                ClinicalHubScreen(
+                    onOpenEncounter = { encounterId, patientId ->
+                        navController.navigate(ClinicalRoute.Cockpit.createRoute(encounterId, patientId))
+                    }
+                )
             }
+
+            // ========== CLINICAL COCKPIT (Encounter Workspace) ==========
+            composable(
+                route = ClinicalRoute.Cockpit.route,
+                arguments = listOf(
+                    androidx.navigation.navArgument("encounterId") {
+                        type = androidx.navigation.NavType.StringType
+                    },
+                    androidx.navigation.navArgument("patientId") {
+                        type = androidx.navigation.NavType.StringType
+                    }
+                )
+            ) { backStackEntry ->
+                val module = backStackEntry.arguments?.getString("encounterId")?.let {
+                    "Clinical"
+                } ?: "Clinical"
+                CockpitScreen(module = module)
+            }
+
             composable(Screen.Laboratory.route) {
-                CockpitScreen(module = "Laboratory")
+                LaboratoryScreen()
             }
 
             // ========== RESTRICTED SCREENS ==========
@@ -285,7 +424,8 @@ private fun NavigationRail(
     currentRoute: String?,
     visibleScreens: List<Screen>,
     currentRole: ClinicalRole,
-    onNavigate: (Screen) -> Unit
+    onNavigate: (Screen) -> Unit,
+    onLogout: () -> Unit
 ) {
     val railWidth = if (isExpanded) 180.dp else 72.dp
 
@@ -332,7 +472,7 @@ private fun NavigationRail(
                 }
             }
 
-            Divider(
+            HorizontalDivider(
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .fillMaxWidth(),
@@ -350,6 +490,23 @@ private fun NavigationRail(
             }
 
             Spacer(modifier = Modifier.weight(1f))
+
+            HorizontalDivider(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxWidth(),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            // Logout Button
+            NavigationRailItem(
+                screen = Screen.Logout,
+                isSelected = false,
+                isExpanded = isExpanded,
+                onClick = onLogout
+            )
+            
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Version indicator at bottom
             if (isExpanded) {

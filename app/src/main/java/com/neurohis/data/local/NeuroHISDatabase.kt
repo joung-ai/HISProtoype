@@ -25,6 +25,7 @@ import com.neurohis.data.local.migration.MIGRATION_3_4
 import com.neurohis.data.local.migration.MIGRATION_4_5
 import com.neurohis.data.local.migration.MIGRATION_5_6
 import com.neurohis.data.local.migration.MIGRATION_6_7
+import com.neurohis.data.local.migration.MIGRATION_7_8
 
 /**
  * NeuroHIS Room Database
@@ -106,7 +107,7 @@ abstract class NeuroHISDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .fallbackToDestructiveMigration() // Enable to allow schema upgrades during dev
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

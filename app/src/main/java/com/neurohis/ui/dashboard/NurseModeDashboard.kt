@@ -2,6 +2,7 @@ package com.neurohis.ui.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +54,7 @@ fun NurseModeDashboard(
     onNavigateToPatients: () -> Unit,
     onNavigateToMAR: () -> Unit,
     onNavigateToOrders: () -> Unit,
+    onNavigateToSyncStatus: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val dashboardState by viewModel.dashboardState.collectAsState()
@@ -63,171 +65,326 @@ fun NurseModeDashboard(
         else -> "Nurse"
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(DashboardDimensions.ContentPadding)
-            .verticalScroll(rememberScrollState())
-    ) {
-        // Header
-        DashboardHeader(
-            greeting = "Good ${getTimeOfDay()}",
-            userName = userName,
-            subtitle = "Nurse Station Dashboard"
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isPortrait = maxHeight > maxWidth
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Alert Banner (if critical items)
-        if (dashboardState.criticalVitalsCount > 0) {
-            AlertBanner(
-                message = "${dashboardState.criticalVitalsCount} patient(s) with critical vitals",
-                alertLevel = AlertLevel.CRITICAL
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        // Main Tiles Grid
-        DashboardGrid {
-            // Row 1: Active Patients + Triage Queue
-            TileRow {
-                DashboardTile(
-                    title = "Active Patients",
-                    icon = Icons.Default.People,
-                    onClick = onNavigateToPatients,
-                    modifier = Modifier.weight(1f),
-                    badgeCount = dashboardState.activePatientCount,
-                    alertLevel = if (dashboardState.activePatientCount > 10) AlertLevel.HIGH else null
-                ) {
-                    Text(
-                        text = "${dashboardState.activePatientCount}",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
-
-                DashboardTile(
-                    title = "Triage Queue",
-                    icon = Icons.Default.Assignment,
-                    onClick = onNavigateToTriage,
-                    modifier = Modifier.weight(1f),
-                    badgeCount = dashboardState.triageQueueCount,
-                    alertLevel = when {
-                        dashboardState.triageQueueCount > 5 -> AlertLevel.CRITICAL
-                        dashboardState.triageQueueCount > 2 -> AlertLevel.HIGH
-                        else -> null
-                    }
-                ) {
-                    Text(
-                        text = "${dashboardState.triageQueueCount} waiting",
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
-
-            // Row 2: Pending Orders + Critical Vitals
-            TileRow {
-                DashboardTile(
-                    title = "Pending Orders",
-                    icon = Icons.Default.PlaylistAddCheck,
-                    onClick = onNavigateToOrders,
-                    modifier = Modifier.weight(1f),
-                    badgeCount = dashboardState.pendingOrdersCount,
-                    alertLevel = if (dashboardState.pendingOrdersCount > 0) AlertLevel.MODERATE else null
-                ) {
-                    Text(
-                        text = "${dashboardState.pendingOrdersCount} orders",
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
-
-                DashboardTile(
-                    title = "Critical Vitals",
-                    icon = Icons.Default.Warning,
-                    onClick = onNavigateToVitals,
-                    modifier = Modifier.weight(1f),
-                    badgeCount = dashboardState.criticalVitalsCount,
-                    alertLevel = if (dashboardState.criticalVitalsCount > 0) AlertLevel.CRITICAL else AlertLevel.LOW
-                ) {
-                    Text(
-                        text = if (dashboardState.criticalVitalsCount == 0) "All stable" else "${dashboardState.criticalVitalsCount} alerts",
-                        fontSize = 16.sp,
-                        color = if (dashboardState.criticalVitalsCount == 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
-
-            // Row 3: Vitals Entry + MAR
-            TileRow {
-                DashboardTile(
-                    title = "Record Vitals",
-                    icon = Icons.Default.MonitorHeart,
-                    onClick = onNavigateToVitals,
-                    modifier = Modifier.weight(1f),
-                    subtitle = "Quick vitals entry"
-                )
-
-                Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
-
-                DashboardTile(
-                    title = "MAR",
-                    icon = Icons.Default.LocalPharmacy,
-                    onClick = onNavigateToMAR,
-                    modifier = Modifier.weight(1f),
-                    subtitle = "Medication Admin"
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Quick Actions Section
-        DashboardSectionHeader(title = "Quick Actions")
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(DashboardDimensions.ContentPadding)
+                .verticalScroll(rememberScrollState())
         ) {
-            QuickActionTile(
-                title = "Vitals",
-                icon = Icons.Default.Favorite,
-                onClick = onNavigateToVitals,
-                modifier = Modifier.weight(1f)
+            // Header
+            DashboardHeader(
+                greeting = "Good ${getTimeOfDay()}",
+                userName = userName,
+                subtitle = "Nurse Station Dashboard"
             )
-            QuickActionTile(
-                title = "Triage",
-                icon = Icons.Default.Speed,
-                onClick = onNavigateToTriage,
-                modifier = Modifier.weight(1f)
-            )
-            QuickActionTile(
-                title = "Orders",
-                icon = Icons.Default.PlaylistAddCheck,
-                onClick = onNavigateToOrders,
-                modifier = Modifier.weight(1f)
-            )
-            QuickActionTile(
-                title = "MAR",
-                icon = Icons.Default.LocalPharmacy,
-                onClick = onNavigateToMAR,
-                modifier = Modifier.weight(1f)
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Alert Banner (if critical items)
+            if (dashboardState.criticalVitalsCount > 0) {
+                AlertBanner(
+                    message = "${dashboardState.criticalVitalsCount} patient(s) with critical vitals",
+                    alertLevel = AlertLevel.CRITICAL
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            // Main Tiles Grid
+            DashboardGrid {
+                if (isPortrait) {
+                    // Portrait: single-column full-width tiles
+                    DashboardTile(
+                        title = "Active Patients",
+                        icon = Icons.Default.People,
+                        onClick = onNavigateToPatients,
+                        modifier = Modifier.fillMaxWidth(),
+                        badgeCount = dashboardState.activePatientCount,
+                        alertLevel = if (dashboardState.activePatientCount > 10) AlertLevel.HIGH else null
+                    ) {
+                        Text(
+                            text = "${dashboardState.activePatientCount}",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    DashboardTile(
+                        title = "Triage Queue",
+                        icon = Icons.AutoMirrored.Filled.Assignment,
+                        onClick = onNavigateToTriage,
+                        modifier = Modifier.fillMaxWidth(),
+                        badgeCount = dashboardState.triageQueueCount,
+                        alertLevel = when {
+                            dashboardState.triageQueueCount > 5 -> AlertLevel.CRITICAL
+                            dashboardState.triageQueueCount > 2 -> AlertLevel.HIGH
+                            else -> null
+                        }
+                    ) {
+                        Text(
+                            text = "${dashboardState.triageQueueCount} waiting",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    DashboardTile(
+                        title = "Pending Orders",
+                        icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.fillMaxWidth(),
+                        badgeCount = dashboardState.pendingOrdersCount,
+                        alertLevel = if (dashboardState.pendingOrdersCount > 0) AlertLevel.MODERATE else null
+                    ) {
+                        Text(
+                            text = "${dashboardState.pendingOrdersCount} orders",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    DashboardTile(
+                        title = "Critical Vitals",
+                        icon = Icons.Default.Warning,
+                        onClick = onNavigateToVitals,
+                        modifier = Modifier.fillMaxWidth(),
+                        badgeCount = dashboardState.criticalVitalsCount,
+                        alertLevel = if (dashboardState.criticalVitalsCount > 0) AlertLevel.CRITICAL else AlertLevel.LOW
+                    ) {
+                        Text(
+                            text = if (dashboardState.criticalVitalsCount == 0) "All stable" else "${dashboardState.criticalVitalsCount} alerts",
+                            fontSize = 16.sp,
+                            color = if (dashboardState.criticalVitalsCount == 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    DashboardTile(
+                        title = "Record Vitals",
+                        icon = Icons.Default.MonitorHeart,
+                        onClick = onNavigateToVitals,
+                        modifier = Modifier.fillMaxWidth(),
+                        subtitle = "Quick vitals entry"
+                    )
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    DashboardTile(
+                        title = "MAR",
+                        icon = Icons.Default.LocalPharmacy,
+                        onClick = onNavigateToMAR,
+                        modifier = Modifier.fillMaxWidth(),
+                        subtitle = "Medication Admin"
+                    )
+                } else {
+                    // Landscape: 2-column tile rows
+                    TileRow {
+                        DashboardTile(
+                            title = "Active Patients",
+                            icon = Icons.Default.People,
+                            onClick = onNavigateToPatients,
+                            modifier = Modifier.weight(1f),
+                            badgeCount = dashboardState.activePatientCount,
+                            alertLevel = if (dashboardState.activePatientCount > 10) AlertLevel.HIGH else null
+                        ) {
+                            Text(
+                                text = "${dashboardState.activePatientCount}",
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
+
+                        DashboardTile(
+                            title = "Triage Queue",
+                            icon = Icons.AutoMirrored.Filled.Assignment,
+                            onClick = onNavigateToTriage,
+                            modifier = Modifier.weight(1f),
+                            badgeCount = dashboardState.triageQueueCount,
+                            alertLevel = when {
+                                dashboardState.triageQueueCount > 5 -> AlertLevel.CRITICAL
+                                dashboardState.triageQueueCount > 2 -> AlertLevel.HIGH
+                                else -> null
+                            }
+                        ) {
+                            Text(
+                                text = "${dashboardState.triageQueueCount} waiting",
+                                fontSize = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    TileRow {
+                        DashboardTile(
+                            title = "Pending Orders",
+                            icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
+                            onClick = onNavigateToOrders,
+                            modifier = Modifier.weight(1f),
+                            badgeCount = dashboardState.pendingOrdersCount,
+                            alertLevel = if (dashboardState.pendingOrdersCount > 0) AlertLevel.MODERATE else null
+                        ) {
+                            Text(
+                                text = "${dashboardState.pendingOrdersCount} orders",
+                                fontSize = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
+
+                        DashboardTile(
+                            title = "Critical Vitals",
+                            icon = Icons.Default.Warning,
+                            onClick = onNavigateToVitals,
+                            modifier = Modifier.weight(1f),
+                            badgeCount = dashboardState.criticalVitalsCount,
+                            alertLevel = if (dashboardState.criticalVitalsCount > 0) AlertLevel.CRITICAL else AlertLevel.LOW
+                        ) {
+                            Text(
+                                text = if (dashboardState.criticalVitalsCount == 0) "All stable" else "${dashboardState.criticalVitalsCount} alerts",
+                                fontSize = 16.sp,
+                                color = if (dashboardState.criticalVitalsCount == 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(DashboardDimensions.GridSpacing))
+
+                    TileRow {
+                        DashboardTile(
+                            title = "Record Vitals",
+                            icon = Icons.Default.MonitorHeart,
+                            onClick = onNavigateToVitals,
+                            modifier = Modifier.weight(1f),
+                            subtitle = "Quick vitals entry"
+                        )
+
+                        Spacer(modifier = Modifier.width(DashboardDimensions.GridSpacing))
+
+                        DashboardTile(
+                            title = "MAR",
+                            icon = Icons.Default.LocalPharmacy,
+                            onClick = onNavigateToMAR,
+                            modifier = Modifier.weight(1f),
+                            subtitle = "Medication Admin"
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Quick Actions Section
+            DashboardSectionHeader(title = "Quick Actions")
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (isPortrait) {
+                // Portrait: 2x2 grid for quick actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickActionTile(
+                        title = "Vitals",
+                        icon = Icons.Default.Favorite,
+                        onClick = onNavigateToVitals,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        title = "Triage",
+                        icon = Icons.Default.Speed,
+                        onClick = onNavigateToTriage,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickActionTile(
+                        title = "Orders",
+                        icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        title = "MAR",
+                        icon = Icons.Default.LocalPharmacy,
+                        onClick = onNavigateToMAR,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                // Landscape: 4 in a row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickActionTile(
+                        title = "Vitals",
+                        icon = Icons.Default.Favorite,
+                        onClick = onNavigateToVitals,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        title = "Triage",
+                        icon = Icons.Default.Speed,
+                        onClick = onNavigateToTriage,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        title = "Orders",
+                        icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
+                        onClick = onNavigateToOrders,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionTile(
+                        title = "MAR",
+                        icon = Icons.Default.LocalPharmacy,
+                        onClick = onNavigateToMAR,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Sync Status
+            DashboardSectionHeader(title = "Sync Status")
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SyncStatusCard(
+                pendingSyncCount = dashboardState.pendingSyncCount,
+                isSyncing = dashboardState.isSyncing,
+                onSyncClick = { viewModel.triggerSync() },
+                onRetryClick = { viewModel.retryFailedSync() },
+                onNavigateToSyncStatus = onNavigateToSyncStatus
             )
         }
     }
