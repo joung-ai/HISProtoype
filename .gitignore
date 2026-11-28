@@ -30,3 +30,6 @@ backend/neurohis.db
 .claude/ 
 keystore.properties 
 nul 
+
+# Kotlin compiler caches
+.kotlin/
