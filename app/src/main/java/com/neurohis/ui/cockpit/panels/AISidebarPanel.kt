@@ -1,6 +1,5 @@
 package com.neurohis.ui.cockpit.panels
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,9 +30,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.sp
 import com.neurohis.philhealth.cf4.RevenueAlert
 import com.neurohis.ui.theme.ClinicalColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Panel 3: The AI Sidebar
@@ -117,8 +118,14 @@ fun AISidebarPanel(
         }
     }
     
-    var acceptedSuggestions by remember { mutableStateOf(setOf<String>()) }
+    // Keyed on module: suggestion IDs ("1", "2", ...) are reused across modules,
+    // so accepted state must not carry over when the module changes.
+    var acceptedSuggestions by remember(module) { mutableStateOf(setOf<String>()) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+
+    // Chat state is hoisted here so it survives switching between the Insights and Chat tabs.
+    val chatMessages = remember { mutableStateListOf(ChatMessage(CHAT_GREETING, isUser = false)) }
+    val chatScope = rememberCoroutineScope()
     val tabs = listOf("Insights", "Chat")
 
     Column(
@@ -305,7 +312,23 @@ fun AISidebarPanel(
                         .then(if (selectedTabIndex == 1) Modifier else Modifier.graphicsLayer { alpha = 0f })
                 ) {
                     if (selectedTabIndex == 1) {
-                        ChatView()
+                        ChatView(
+                            messages = chatMessages,
+                            onSend = { userQuery ->
+                                chatMessages.add(ChatMessage(userQuery, isUser = true))
+                                // Scoped to the sidebar's composition: cancelled if the panel leaves,
+                                // unlike a Handler callback.
+                                chatScope.launch {
+                                    delay(1.seconds)
+                                    chatMessages.add(
+                                        ChatMessage(
+                                            "I see you're asking about '$userQuery'. In a real implementation, I would query the LLM backend.",
+                                            isUser = false
+                                        )
+                                    )
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -415,12 +438,15 @@ private fun InsightsView(
     }
 }
 
+private const val CHAT_GREETING =
+    "Hello! I'm NeuroHIS AI. I can help you with clinical decision support, order sets, and documentation. How can I assist?"
+
 @Composable
-private fun ChatView() {
+private fun ChatView(
+    messages: List<ChatMessage>,
+    onSend: (String) -> Unit
+) {
     var messageText by remember { mutableStateOf("") }
-    val messages = remember { mutableStateListOf(
-        ChatMessage("Hello! I'm NeuroHIS AI. I can help you with clinical decision support, order sets, and documentation. How can I assist?", false)
-    ) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     
     // Scroll to bottom on new message
@@ -477,13 +503,8 @@ private fun ChatView() {
             IconButton(
                 onClick = {
                     if (messageText.isNotBlank()) {
-                        messages.add(ChatMessage(messageText, true))
-                        val userQuery = messageText
+                        onSend(messageText)
                         messageText = ""
-                        
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                            messages.add(ChatMessage("I see you're asking about '$userQuery'. In a real implementation, I would query the LLM backend.", false))
-                        }, 1000)
                     }
                 },
                 enabled = messageText.isNotBlank(),
